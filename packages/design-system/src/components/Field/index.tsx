@@ -25,7 +25,25 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(
     },
     ref,
   ) => {
-    const resolvedControlId = controlId ?? name;
+    const generatedId = React.useId();
+    const control =
+      React.isValidElement<React.AriaAttributes & { id?: string }>(children) &&
+      children.type !== React.Fragment
+        ? children
+        : null;
+    const resolvedControlId =
+      controlId ?? control?.props.id ?? name ?? generatedId;
+    const descriptionId = description
+      ? generatedId + '-description'
+      : undefined;
+    const errorId = error ? generatedId + '-error' : undefined;
+    const describedBy = [
+      control?.props['aria-describedby'],
+      descriptionId,
+      errorId,
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     const classes = [styles.field, className].filter(Boolean).join(' ');
 
@@ -37,12 +55,22 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(
           </Label>
         )}
 
-        {description && <div className={styles.description}>{description}</div>}
+        {description && (
+          <div id={descriptionId} className={styles.description}>
+            {description}
+          </div>
+        )}
 
-        {children}
+        {control
+          ? React.cloneElement(control, {
+              id: resolvedControlId,
+              'aria-describedby': describedBy || undefined,
+              'aria-invalid': error ? true : control.props['aria-invalid'],
+            })
+          : children}
 
         {error && (
-          <div className={styles.error} role="alert">
+          <div id={errorId} className={styles.error} role="alert">
             {error}
           </div>
         )}

@@ -1,4 +1,4 @@
-import { Button } from '@execution-os/design-system';
+import { Button, Icon } from '@execution-os/design-system';
 
 import styles from './Header.module.scss';
 
@@ -9,16 +9,16 @@ interface IHeaderProps {
 
 export function Header({ title, onMenuClick }: IHeaderProps) {
   return (
-    <header className={styles.header}>
+    <header data-fg="bar" className={styles.header}>
       <div className={styles.left}>
         {onMenuClick && (
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             aria-label="Toggle navigation"
             onClick={onMenuClick}
           >
-            <Menu size={18} />
+            <Icon name="list" size={18} />
           </Button>
         )}
 

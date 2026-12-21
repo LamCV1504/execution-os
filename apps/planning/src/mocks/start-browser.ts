@@ -1,15 +1,11 @@
 import { worker } from './browser';
 
-let started = false;
+let startup: ReturnType<typeof worker.start> | undefined;
 
-export async function startPlanningMocks() {
-  if (started) {
-    return;
-  }
-
-  await worker.start({
-    onUnhandledRequest: 'bypass',
+export function startPlanningMocks() {
+  startup ??= worker.start({ onUnhandledRequest: 'bypass' }).catch((error) => {
+    startup = undefined;
+    throw error;
   });
-
-  started = true;
+  return startup;
 }

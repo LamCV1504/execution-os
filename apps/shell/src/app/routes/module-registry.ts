@@ -16,10 +16,29 @@ export async function resolveModule(name: string): Promise<IModuleDefinition> {
     throw new Error(`Unknown MFE module "${name}".`);
   }
 
-  const definition = await loadProviderModule<IModuleDefinition>(
+  const exposedModule = await loadProviderModule<
+    | IModuleDefinition
+    | {
+        default?: {
+          definition?: IModuleDefinition;
+        };
+        definition?: IModuleDefinition;
+      }
+  >(
     provider.alias,
     './module',
   );
+
+  const definition =
+    'name' in exposedModule
+      ? exposedModule
+      : exposedModule.default?.definition ?? exposedModule.definition;
+
+  if (!definition?.name || !definition.route || !definition.appExpose) {
+    throw new Error(
+      `Provider "${name}" exposed an invalid module definition.`,
+    );
+  }
 
   moduleCache.set(name, definition);
 

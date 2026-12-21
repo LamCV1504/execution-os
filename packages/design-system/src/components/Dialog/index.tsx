@@ -11,7 +11,14 @@ export const DialogTrigger = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const classes = [styles.trigger, className].filter(Boolean).join(' ');
 
-  return <DialogPrimitive.Trigger ref={ref} className={classes} {...props} />;
+  return (
+    <DialogPrimitive.Trigger
+      data-fg="button"
+      ref={ref}
+      className={classes}
+      {...props}
+    />
+  );
 });
 
 DialogTrigger.displayName = DialogPrimitive.Trigger.displayName;
@@ -38,10 +45,19 @@ export const DialogContent = React.forwardRef<
   return (
     <DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Content ref={ref} className={classes} {...props}>
+      <DialogPrimitive.Content
+        data-fg="dialog"
+        ref={ref}
+        className={classes}
+        {...props}
+      >
         {children}
 
-        <DialogPrimitive.Close className={styles.close} aria-label="Close">
+        <DialogPrimitive.Close
+          data-fg="icon"
+          className={styles.close}
+          aria-label="Close"
+        >
           ×
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
@@ -81,7 +97,14 @@ export const DialogClose = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const classes = [styles.closeAction, className].filter(Boolean).join(' ');
 
-  return <DialogPrimitive.Close ref={ref} className={classes} {...props} />;
+  return (
+    <DialogPrimitive.Close
+      data-fg="button"
+      ref={ref}
+      className={classes}
+      {...props}
+    />
+  );
 });
 
 DialogClose.displayName = DialogPrimitive.Close.displayName;

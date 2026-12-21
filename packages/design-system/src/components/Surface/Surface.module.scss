@@ -27,6 +27,14 @@
   box-shadow: var(--shadow-md);
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .frost {
+    background: var(--input-background);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 @supports not (backdrop-filter: blur(1px)) {
   .glass {
     background: var(--surface-frost);

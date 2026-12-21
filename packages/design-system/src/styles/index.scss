@@ -1,1 +1,79 @@
 @use "./global";
+@use "./glass.css";
+
+html[data-ui-style="glass"] {
+  &[data-theme],
+  [data-theme] {
+    --fg-text: var(--color-text-primary);
+    --fg-accent: var(--color-accent);
+    --fg-on-accent: var(--color-accent-foreground);
+    --fg-line: var(--color-border);
+    --fg-surface: var(--surface-frost);
+    --fg-popup: var(--surface-solid);
+    --fg-field: color-mix(in srgb, var(--input-background) 78%, transparent);
+    --fg-hover: color-mix(in srgb, var(--color-accent) 12%, var(--surface-solid));
+    --fg-selected: var(--color-accent);
+    --fg-danger: var(--color-danger);
+    --fg-tint: var(--surface-glass);
+    --fg-solid: var(--input-background);
+  }
+
+  [data-fg="card"][data-glass="solid"] {
+    background: var(--fg-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-fg="tag"] {
+    border-color: color-mix(in srgb, currentColor 24%, transparent);
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  [data-fg="button"][data-kind="primary"]:not(:disabled):hover {
+    background-color: var(--color-accent-hover);
+  }
+
+  [data-fg="item"]:is([aria-current="page"], [data-state="checked"]) {
+    background-color: var(--fg-hover);
+    color: var(--fg-selected);
+  }
+
+  [data-fg]:is([data-fg="input"], [data-fg="select"], [data-fg="date"]):focus-visible {
+    box-shadow: var(--focus-ring);
+  }
+
+  [data-fg][aria-invalid="true"]:focus-visible {
+    box-shadow: var(--input-invalid-focus-ring);
+    outline-color: var(--fg-danger);
+  }
+
+  select[data-fg="select"] {
+    background-color: var(--fg-field);
+    border-radius: var(--fg-field-radius, 10px);
+    color-scheme: light;
+  }
+
+  &[data-theme="dark"] select[data-fg="select"] {
+    color-scheme: dark;
+  }
+
+  [data-fg="row"] {
+    border-bottom-color: var(--color-border-subtle);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    [data-fg]:is([data-fg="card"], [data-fg="dialog"], [data-fg="popup"],
+        [data-fg="toast"], [data-fg="tooltip"], [data-fg="bar"],
+        [data-fg="sidebar"], [data-fg="day"], [data-fg="sheet"]) {
+      background: var(--fg-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (forced-colors: none) {
+    [data-fg="scroll"] {
+      scrollbar-color: color-mix(in srgb, var(--color-text-secondary) 55%, transparent) transparent;
+    }
+  }
+}

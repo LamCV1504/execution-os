@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Alert,
+  Text,
+} from '@execution-os/design-system';
+import { agendaApi, type Rule } from './agenda';
+import styles from './App.module.scss';
+
+export const metrics = ['Focus minutes', 'Full Pomodoros', 'Units completed'];
+const weekdays = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+export function DailyTargets({
+  rules,
+  today,
+  area,
+}: {
+  rules: Rule[];
+  today: string;
+  area: string;
+}) {
+  const [weekday, choose] = useState(new Date(today).getUTCDay());
+  const [save, result] = agendaApi.useSaveTargetMutation();
+  const rule = rules.find((r) => r.config.weekday === weekday)?.config;
+  return (
+    <Card surface="frost">
+      <details>
+        <summary>Daily targets · {area || 'All areas'}</summary>
+        <div className={styles.actions}>
+          {[1, 2, 3, 4, 5, 6, 0].map((i) => (
+            <Button
+              key={i}
+              variant={weekday === i ? 'primary' : 'secondary'}
+              onClick={() => {
+                choose(i);
+                result.reset();
+              }}
+            >
+              {weekdays[i]}
+            </Button>
+          ))}
+        </div>
+        <form
+          key={weekday + JSON.stringify(rule)}
+          className={styles.form}
+          onChange={() => result.reset()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            const values = metrics.map((m) => Number(form.get(m)));
+            const requested = Number(form.get('primary'));
+            const primary = values[requested]
+              ? requested
+              : Math.max(0, values.findIndex(Boolean));
+            void save({
+              area,
+              weekday,
+              values,
+              primary,
+              rest: form.has('rest'),
+            });
+          }}
+        >
+          <Text>
+            Every {weekdays[weekday]} from today. Leave a target blank to
+            disable it. Choose one enabled metric for your target streak.
+          </Text>
+          <label>
+            <input type="checkbox" name="rest" defaultChecked={rule?.rest} />{' '}
+            Rest day · keep both streaks without increasing them
+          </label>
+          <div className={styles.metrics}>
+            {metrics.map((m, i) => (
+              <div key={m}>
+                <Field label={m}>
+                  <Input
+                    name={m}
+                    type="number"
+                    min={1}
+                    max={1440}
+                    defaultValue={rule?.values[i] || ''}
+                  />
+                </Field>
+                <label>
+                  <input
+                    type="radio"
+                    name="primary"
+                    value={i}
+                    defaultChecked={(rule?.primary ?? 0) === i}
+                  />{' '}
+                  Primary · {m}
+                </label>
+              </div>
+            ))}
+          </div>
+          <Button disabled={result.isLoading}>Save daily targets</Button>
+          {result.isSuccess && <Text>Daily targets saved</Text>}
+          {result.isError && (
+            <Alert variant="danger">Could not save daily targets.</Alert>
+          )}
+        </form>
+      </details>
+    </Card>
+  );
+}

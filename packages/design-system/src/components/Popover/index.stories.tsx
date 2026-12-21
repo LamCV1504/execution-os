@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { Field } from '../Field';
+import { Select } from '../Select';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from './index';
 
 const meta = {
@@ -27,21 +29,14 @@ export const Playground: Story = {
         >
           <strong>Task filters</strong>
 
-          <label>
-            Status
-            <select
-              style={{
-                display: 'block',
-                width: '100%',
-                marginTop: '4px',
-              }}
-            >
-              <option>All</option>
-              <option>To do</option>
-              <option>In progress</option>
-              <option>Completed</option>
-            </select>
-          </label>
+          <Field label="Status">
+            <Select
+              defaultValue="All"
+              options={['All', 'To do', 'In progress', 'Completed'].map(
+                (label) => ({ label, value: label }),
+              )}
+            />
+          </Field>
 
           <PopoverClose>Apply</PopoverClose>
         </div>
@@ -66,7 +61,7 @@ export const Interaction: Story = {
   ),
 
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
 
     await userEvent.click(
       canvas.getByRole('button', {

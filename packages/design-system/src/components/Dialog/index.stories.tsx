@@ -34,6 +34,7 @@ export const Playground: Story = {
         <div
           style={{
             display: 'flex',
+            flexWrap: 'wrap',
             justifyContent: 'flex-end',
             gap: '12px',
             marginTop: '24px',
@@ -41,7 +42,7 @@ export const Playground: Story = {
         >
           <DialogClose>Cancel</DialogClose>
 
-          <DialogClose className="primary-action">Create project</DialogClose>
+          <DialogClose data-kind="primary">Create project</DialogClose>
         </div>
       </DialogContent>
     </Dialog>
@@ -58,13 +59,13 @@ export const Interaction: Story = {
 
         <DialogDescription>Configure your project settings.</DialogDescription>
 
-        <DialogClose>Close</DialogClose>
+        <DialogClose>Dismiss settings</DialogClose>
       </DialogContent>
     </Dialog>
   ),
 
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
 
     await userEvent.click(
       canvas.getByRole('button', {
@@ -76,7 +77,7 @@ export const Interaction: Story = {
 
     await userEvent.click(
       canvas.getByRole('button', {
-        name: 'Close',
+        name: 'Dismiss settings',
       }),
     );
 

@@ -24,10 +24,12 @@ export default defineConfig((_env, argv) => {
       path: path.resolve(__dirname, 'dist'),
       publicPath: 'auto',
       uniqueName: NAME,
-      clean: true,
+      // The federation dev server writes declaration files during production builds.
+      clean: { keep: /^\.dev-server([\\/]|\.zip|$)/ },
     },
     devServer: {
       port: PORT,
+      proxy: [{ context: ['/api'], target: 'http://127.0.0.1:3000' }],
       historyApiFallback: true,
       hot: true,
       allowedHosts: 'all',
@@ -87,6 +89,9 @@ export default defineConfig((_env, argv) => {
       ],
     },
     plugins: [
+      new rspack.DefinePlugin({
+        __PERSONAL__: JSON.stringify(!isDev || process.env.API_MODE === 'real'),
+      }),
       // excludeChunks is REQUIRED on a provider: without it the federation
       // remoteEntry chunk gets injected into the standalone HTML and breaks
       // direct serves.
@@ -95,6 +100,8 @@ export default defineConfig((_env, argv) => {
         excludeChunks: [NAME],
       }),
       new ModuleFederationPlugin({
+        // Production builds must not keep the development type watcher alive.
+        ...(isDev ? {} : { dev: false as const }),
         name: NAME,
         filename: 'remoteEntry.js',
         exposes: {

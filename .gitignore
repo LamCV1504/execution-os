@@ -54,3 +54,6 @@ test-output
 .nx/migrate-runs
 
 storybook-static
+.env
+.env.*
+!.env.example

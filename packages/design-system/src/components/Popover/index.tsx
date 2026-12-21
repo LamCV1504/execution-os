@@ -11,7 +11,14 @@ export const PopoverTrigger = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const classes = [styles.trigger, className].filter(Boolean).join(' ');
 
-  return <PopoverPrimitive.Trigger ref={ref} className={classes} {...props} />;
+  return (
+    <PopoverPrimitive.Trigger
+      data-fg="button"
+      ref={ref}
+      className={classes}
+      {...props}
+    />
+  );
 });
 
 PopoverTrigger.displayName = PopoverPrimitive.Trigger.displayName;
@@ -29,6 +36,7 @@ export const PopoverContent = React.forwardRef<
   return (
     <PopoverPortal>
       <PopoverPrimitive.Content
+        data-fg="popup"
         ref={ref}
         className={classes}
         sideOffset={sideOffset}
@@ -50,7 +58,14 @@ export const PopoverClose = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const classes = [styles.close, className].filter(Boolean).join(' ');
 
-  return <PopoverPrimitive.Close ref={ref} className={classes} {...props} />;
+  return (
+    <PopoverPrimitive.Close
+      data-fg="button"
+      ref={ref}
+      className={classes}
+      {...props}
+    />
+  );
 });
 
 PopoverClose.displayName = PopoverPrimitive.Close.displayName;

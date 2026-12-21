@@ -1,4 +1,5 @@
 import { Component, type ReactNode, Suspense } from 'react';
+import { Alert, Text } from '@execution-os/design-system';
 import { lazyProvider } from './mf';
 
 // ProviderBoundary catches the lazy() rejection that fires when a provider's
@@ -17,16 +18,18 @@ class ProviderBoundary extends Component<
   render() {
     if (this.state.error) {
       return (
-        <div role="alert">
+        <Alert variant="danger">
           <p>
             Provider &quot;{this.props.name}&quot; unavailable:{' '}
             {this.state.error.message}
           </p>
-        </div>
+        </Alert>
       );
     }
     return (
-      <Suspense fallback={<p>Loading {this.props.name}...</p>}>
+      <Suspense
+        fallback={<Text role="status">Loading {this.props.name}…</Text>}
+      >
         {this.props.children}
       </Suspense>
     );
@@ -37,12 +40,9 @@ const PlanningApp = lazyProvider('planning', 'App');
 
 export function App() {
   return (
-    <main>
-      <h1>shell</h1>
-      <ProviderBoundary name="planning">
-        <PlanningApp />
-      </ProviderBoundary>
-    </main>
+    <ProviderBoundary name="planning">
+      <PlanningApp />
+    </ProviderBoundary>
   );
 }
 

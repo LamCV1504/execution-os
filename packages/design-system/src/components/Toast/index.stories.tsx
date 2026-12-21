@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Button } from '../Button';
 import { useState } from 'react';
 
 import {
   Toast,
+  ToastAction,
   ToastClose,
   ToastDescription,
   ToastProvider,
@@ -25,9 +27,9 @@ export const Playground: Story = {
 
     return (
       <ToastProvider>
-        <button type="button" onClick={() => setOpen(true)}>
+        <Button type="button" onClick={() => setOpen(true)}>
           Show notification
-        </button>
+        </Button>
 
         <Toast open={open} onOpenChange={setOpen}>
           <div>
@@ -53,9 +55,9 @@ export const WithAction: Story = {
 
     return (
       <ToastProvider>
-        <button type="button" onClick={() => setOpen(true)}>
+        <Button type="button" onClick={() => setOpen(true)}>
           Delete task
-        </button>
+        </Button>
 
         <Toast open={open} onOpenChange={setOpen}>
           <div>
@@ -78,7 +80,7 @@ export const WithAction: Story = {
 function ToastPrimitiveActionExample() {
   return (
     <div style={{ marginTop: '12px' }}>
-      <button type="button">Undo</button>
+      <ToastAction altText="Undo deletion">Undo</ToastAction>
     </div>
   );
 }

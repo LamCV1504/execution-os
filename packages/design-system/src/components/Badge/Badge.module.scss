@@ -29,31 +29,31 @@
   font-size: var(--font-size-sm);
 }
 
-.neutral {
+.badge.neutral {
   border-color: var(--color-border);
   background: var(--color-background-subtle);
   color: var(--color-text-secondary);
 }
 
-.info {
+.badge.info {
   border-color: rgb(2 132 199 / 0.24);
   background: rgb(2 132 199 / 0.08);
   color: var(--color-info);
 }
 
-.success {
+.badge.success {
   border-color: rgb(22 163 74 / 0.24);
   background: rgb(22 163 74 / 0.08);
   color: var(--color-success);
 }
 
-.warning {
+.badge.warning {
   border-color: rgb(217 119 6 / 0.24);
   background: rgb(217 119 6 / 0.08);
   color: var(--color-warning);
 }
 
-.danger {
+.badge.danger {
   border-color: rgb(220 38 38 / 0.24);
   background: rgb(220 38 38 / 0.08);
   color: var(--color-danger);

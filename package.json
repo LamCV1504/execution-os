@@ -2,7 +2,10 @@
   "name": "@org/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "build:personal": "pnpm nx run-many -t build -p @execution-os/contracts @execution-os/api-client && pnpm nx run-many -t build -p @org/api shell planning",
+    "start": "node apps/api/dist/main.js"
+  },
   "private": true,
   "dependencies": {
     "@module-federation/enhanced": "^2.4.0",

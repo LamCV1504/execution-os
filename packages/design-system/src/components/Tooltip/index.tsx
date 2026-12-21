@@ -13,7 +13,14 @@ export const TooltipTrigger = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const classes = [styles.trigger, className].filter(Boolean).join(' ');
 
-  return <TooltipPrimitive.Trigger ref={ref} className={classes} {...props} />;
+  return (
+    <TooltipPrimitive.Trigger
+      data-fg="button"
+      ref={ref}
+      className={classes}
+      {...props}
+    />
+  );
 });
 
 TooltipTrigger.displayName = TooltipPrimitive.Trigger.displayName;
@@ -27,6 +34,7 @@ export const TooltipContent = React.forwardRef<
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
+        data-fg="tooltip"
         ref={ref}
         className={classes}
         sideOffset={sideOffset}

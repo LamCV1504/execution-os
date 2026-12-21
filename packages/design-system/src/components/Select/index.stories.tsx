@@ -21,6 +21,7 @@ const meta = {
   component: Select,
   title: 'Form/Select',
   args: {
+    'aria-label': 'Status',
     options,
     placeholder: 'Select status',
   },
