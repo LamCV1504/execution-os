@@ -22,7 +22,14 @@ export const Toast = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const classes = [styles.toast, className].filter(Boolean).join(' ');
 
-  return <ToastPrimitive.Root ref={ref} className={classes} {...props} />;
+  return (
+    <ToastPrimitive.Root
+      data-fg="toast"
+      ref={ref}
+      className={classes}
+      {...props}
+    />
+  );
 });
 
 Toast.displayName = ToastPrimitive.Root.displayName;
@@ -57,7 +64,14 @@ export const ToastAction = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const classes = [styles.action, className].filter(Boolean).join(' ');
 
-  return <ToastPrimitive.Action ref={ref} className={classes} {...props} />;
+  return (
+    <ToastPrimitive.Action
+      data-fg="button"
+      ref={ref}
+      className={classes}
+      {...props}
+    />
+  );
 });
 
 ToastAction.displayName = ToastPrimitive.Action.displayName;
@@ -70,11 +84,14 @@ export const ToastClose = React.forwardRef<
 
   return (
     <ToastPrimitive.Close
+      data-fg="icon"
       ref={ref}
       className={classes}
       aria-label="Close"
       {...props}
-    />
+    >
+      {props.children ?? '×'}
+    </ToastPrimitive.Close>
   );
 });
 

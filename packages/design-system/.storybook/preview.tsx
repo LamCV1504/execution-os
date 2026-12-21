@@ -2,6 +2,8 @@ import '../src/styles/index.scss';
 
 import type { Preview } from '@storybook/react-vite';
 
+document.documentElement.dataset.uiStyle = 'glass';
+
 const preview: Preview = {
   globalTypes: {
     theme: {
@@ -17,11 +19,15 @@ const preview: Preview = {
   },
 
   decorators: [
-    (Story, context) => (
-      <div data-theme={context.globals.theme ?? 'light'}>
-        <Story />
-      </div>
-    ),
+    (Story, context) => {
+      const theme = context.globals.theme ?? 'light';
+      document.documentElement.dataset.theme = theme;
+      return (
+        <div data-theme={theme}>
+          <Story />
+        </div>
+      );
+    },
   ],
 };
 

@@ -15,10 +15,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
     return (
       <input
+        data-fg={props.type === 'date' ? 'date' : 'input'}
         ref={ref}
         className={classes}
-        aria-invalid={invalid || undefined}
         {...props}
+        aria-invalid={invalid || props['aria-invalid']}
       />
     );
   },

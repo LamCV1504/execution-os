@@ -24,7 +24,15 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       .filter(Boolean)
       .join(' ');
 
-    return <Component ref={ref} className={classes} {...props} />;
+    return (
+      <Component
+        ref={ref}
+        data-fg="button"
+        data-kind={variant}
+        className={classes}
+        {...props}
+      />
+    );
   },
 );
 

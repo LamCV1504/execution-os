@@ -22,7 +22,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
       .filter(Boolean)
       .join(' ');
 
-    return <span ref={ref} className={classes} {...props} />;
+    return <span data-fg="tag" ref={ref} className={classes} {...props} />;
   },
 );
 

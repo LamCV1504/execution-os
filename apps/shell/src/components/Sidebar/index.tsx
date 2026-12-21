@@ -1,15 +1,16 @@
 import { Link } from '@tanstack/react-router';
 
 import styles from './Sidebar.module.scss';
-import { INavigationSection } from '../../app/navigation';
+import type { INavigationSection } from '@execution-os/contracts';
+import { Icon, type IconName } from '@execution-os/design-system';
 
 interface ISidebarProps {
-  sections: INavigationSection[];
+  sections: INavigationSection<IconName>[];
 }
 
 export function Sidebar({ sections }: ISidebarProps) {
   return (
-    <aside className={styles.sidebar}>
+    <aside data-fg="sidebar" className={styles.sidebar}>
       {sections.map((section) => (
         <section key={section.id} className={styles.section}>
           {section.label && (
@@ -18,18 +19,17 @@ export function Sidebar({ sections }: ISidebarProps) {
 
           <nav>
             {section.items.map((item) => {
-              const Icon = item.icon;
-
               return (
                 <Link
+                  data-fg="item"
                   key={item.id}
-                  to={item.to}
+                  to={item.path}
                   activeProps={{
                     className: styles.active,
                   }}
                   className={styles.item}
                 >
-                  {Icon && <Icon size={18} />}
+                  {item.icon && <Icon name={item.icon} size={18} />}
                   <span>{item.label}</span>
                 </Link>
               );

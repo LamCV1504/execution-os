@@ -1,10 +1,10 @@
 {
   "latestErrorEvent": {
     "code": "TYPE-001",
-    "message": "Failed to generate type declaration. Execute the below cmd to reproduce and fix the error. #TYPE-001\nargs: {\"cmd\":\"/home/lamcv/.nvm/versions/node/v20.19.2/bin/node /home/lamcv/Downloads/a/execution-os/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/bin/tsc --project /home/lamcv/Downloads/a/execution-os/apps/planning/node_modules/.federation/tsconfig.a5d09ee18380c036171585966a77e1ed.json\"}\nView the docs to see how to solve: https://module-federation.io/guide/troubleshooting/type#type-001",
+    "message": "Failed to generate type declaration. Execute the below cmd to reproduce and fix the error. #TYPE-001\nargs: {\"cmd\":\"C:\\\\nvm4w\\\\nodejs\\\\node.exe \\\"D:\\\\\\\\Programming\\\\\\\\Personal Project\\\\\\\\focus\\\\\\\\execution-os\\\\\\\\node_modules\\\\\\\\.pnpm\\\\\\\\typescript@6.0.3\\\\\\\\node_modules\\\\\\\\typescript\\\\\\\\bin\\\\\\\\tsc\\\" --project \\\"D:\\\\\\\\Programming\\\\\\\\Personal Project\\\\\\\\focus\\\\\\\\execution-os\\\\\\\\apps\\\\\\\\planning\\\\\\\\node_modules\\\\\\\\.federation\\\\\\\\tsconfig.01e278dcb9305cbc1c3fa72869b69bc9.json\\\"\"}\nView the docs to see how to solve: https://module-federation.io/guide/troubleshooting/type#type-001",
     "args": {
-      "cmd": "/home/lamcv/.nvm/versions/node/v20.19.2/bin/node /home/lamcv/Downloads/a/execution-os/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/bin/tsc --project /home/lamcv/Downloads/a/execution-os/apps/planning/node_modules/.federation/tsconfig.a5d09ee18380c036171585966a77e1ed.json"
+      "cmd": "C:\\nvm4w\\nodejs\\node.exe \"D:\\\\Programming\\\\Personal Project\\\\focus\\\\execution-os\\\\node_modules\\\\.pnpm\\\\typescript@6.0.3\\\\node_modules\\\\typescript\\\\bin\\\\tsc\" --project \"D:\\\\Programming\\\\Personal Project\\\\focus\\\\execution-os\\\\apps\\\\planning\\\\node_modules\\\\.federation\\\\tsconfig.01e278dcb9305cbc1c3fa72869b69bc9.json\""
     },
-    "timestamp": 1790330323125
+    "timestamp": 1797777199587
   }
 }

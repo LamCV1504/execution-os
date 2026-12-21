@@ -36,7 +36,44 @@ export enum WorkingUnitStatus {
   CANCELLED = 'CANCELLED',
 }
 
+export type GoalMeasure =
+  | { mode: 'numeric'; baseline: number; current: number; target: number }
+  | { mode: 'manual'; percent: number }
+  | { mode: 'weighted' };
+
+export function goalPercent(
+  measure: GoalMeasure | null | undefined,
+  steps: { status: string; weight?: number }[],
+) {
+  if (!measure) return null;
+  if (measure.mode === 'manual') return measure.percent;
+  if (measure.mode === 'numeric') {
+    const range = measure.target - measure.baseline;
+    return range
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round((100 * (measure.current - measure.baseline)) / range),
+          ),
+        )
+      : null;
+  }
+  const included = steps.filter((step) => step.status !== 'CANCELLED');
+  const sum = (list: typeof included) =>
+    list.reduce((n, step) => n + (step.weight ?? 1), 0);
+  const total = sum(included);
+  return total
+    ? Math.round(
+        (100 * sum(included.filter((step) => step.status === 'COMPLETED'))) /
+          total,
+      )
+    : null;
+}
+
 export interface Goal {
+  area?: string;
+  measure?: GoalMeasure | null;
   id: ID;
   title: string;
   description?: string;
@@ -50,6 +87,7 @@ export interface Goal {
 }
 
 export interface Milestone {
+  weight?: number;
   id: ID;
   goalId: ID;
 

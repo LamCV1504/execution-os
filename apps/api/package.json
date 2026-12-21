@@ -1,0 +1,77 @@
+{
+  "name": "@org/api",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "targets": {
+      "test": { "cache": false },
+      "build": {
+        "executor": "@nx/esbuild:esbuild",
+        "outputs": [
+          "{options.outputPath}"
+        ],
+        "defaultConfiguration": "production",
+        "options": {
+          "platform": "node",
+          "outputPath": "apps/api/dist",
+          "format": [
+            "cjs"
+          ],
+          "bundle": true,
+          "main": "apps/api/src/main.ts",
+          "tsConfig": "apps/api/tsconfig.app.json",
+          "esbuildOptions": {
+            "loader": { ".sql": "text" },
+            "sourcemap": true,
+            "outExtension": {
+              ".js": ".js"
+            }
+          }
+        },
+        "configurations": {
+          "development": {},
+          "production": {
+            "esbuildOptions": {
+              "loader": { ".sql": "text" },
+              "sourcemap": false,
+              "outExtension": {
+                ".js": ".js"
+              }
+            }
+          }
+        }
+      },
+      "serve": {
+        "continuous": true,
+        "executor": "@nx/js:node",
+        "defaultConfiguration": "development",
+        "dependsOn": [
+          "build"
+        ],
+        "options": {
+          "buildTarget": "@org/api:build",
+          "runBuildTargetDependencies": false
+        },
+        "configurations": {
+          "development": {
+            "buildTarget": "@org/api:build:development"
+          },
+          "production": {
+            "buildTarget": "@org/api:build:production"
+          }
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@execution-os/contracts": "workspace:*",
+    "@supabase/supabase-js": "2.95.3",
+    "drizzle-orm": "^0.45.4",
+    "express": "^4.22.2",
+    "pg": "^8.23.1",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

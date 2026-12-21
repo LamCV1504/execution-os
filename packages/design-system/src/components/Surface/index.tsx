@@ -18,7 +18,15 @@ export const Surface = React.forwardRef<HTMLDivElement, SurfaceProps>(
       .filter(Boolean)
       .join(' ');
 
-    return <Component ref={ref} className={classes} {...props} />;
+    return (
+      <Component
+        ref={ref}
+        data-fg="card"
+        data-glass={variant === 'glass' ? 'blur' : variant}
+        className={classes}
+        {...props}
+      />
+    );
   },
 );
 

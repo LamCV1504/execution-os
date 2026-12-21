@@ -8,3 +8,12 @@ export interface IModuleDefinition {
   route: IModuleRoute;
   appExpose: string;
 }
+
+export interface IModule {
+  definition: IModuleDefinition;
+  adapter?: IModuleAdapter;
+}
+
+export interface IModuleAdapter {
+  getMockHandlers(): unknown[];
+}

@@ -26,7 +26,17 @@ export default defineConfig((_env, argv) => {
       uniqueName: NAME,
       clean: true,
     },
-    devServer: { port: PORT, historyApiFallback: true, hot: true },
+    devServer: {
+      port: PORT,
+      proxy: [{ context: ['/api'], target: 'http://127.0.0.1:3000' }],
+      historyApiFallback: true,
+      hot: true,
+      // Federated providers execute in the shell's origin. Serve the MSW
+      // worker there so provider-local mock handlers can intercept requests.
+      static: {
+        directory: path.resolve(__dirname, '../planning/public'),
+      },
+    },
     resolve: { extensions: ['...', '.ts', '.tsx', '.jsx'] },
     module: {
       parser: {
@@ -79,8 +89,11 @@ export default defineConfig((_env, argv) => {
       ],
     },
     plugins: [
+      new rspack.DefinePlugin({ __DEV_SHELL__: JSON.stringify(isDev) }),
       new rspack.HtmlRspackPlugin({ template: './index.html' }),
       new ModuleFederationPlugin({
+        // Production builds must not keep the development type watcher alive.
+        ...(isDev ? {} : { dev: false as const }),
         name: NAME,
         // No build-time `remotes:` block - registered at runtime in
         // src/mf.ts at module load time.

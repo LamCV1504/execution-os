@@ -6,7 +6,7 @@
   /* Content */
   --color-text-primary: #111827;
   --color-text-secondary: #4b5563;
-  --color-text-muted: #6b7280;
+  --color-text-muted: #596273;
   --color-text-inverse: #ffffff;
 
   /* Border */
@@ -19,10 +19,10 @@
   --color-accent-foreground: #ffffff;
 
   /* Status */
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-danger: #dc2626;
-  --color-info: #0284c7;
+  --color-success: #15703c;
+  --color-warning: #924b08;
+  --color-danger: #b91c1c;
+  --color-info: #036390;
 
   /* Surfaces */
   --surface-solid: rgb(255 255 255 / 0.96);
@@ -59,13 +59,13 @@
     /* Input */
   --input-background: #ffffff;
   --input-foreground: #111827;
-  --input-placeholder: #6b7280;
+  --input-placeholder: #596273;
 
   --input-border: #d9dee5;
   --input-border-hover: #9ca3af;
   --input-focus-border: #2563eb;
 
-  --input-invalid-border: #dc2626;
-  --input-invalid-focus-ring: rgb(220 38 38 / 0.24);
+  --input-invalid-border: #b91c1c;
+  --input-invalid-focus-ring: 0 0 0 3px rgb(220 38 38 / 0.24);
 }
 

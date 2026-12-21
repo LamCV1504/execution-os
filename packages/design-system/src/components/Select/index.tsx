@@ -9,7 +9,16 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-export interface SelectProps {
+export interface SelectProps
+  extends Pick<
+    React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>,
+    | 'id'
+    | 'aria-label'
+    | 'aria-labelledby'
+    | 'aria-describedby'
+    | 'aria-invalid'
+  > {
+  name?: string;
   value?: string;
   defaultValue?: string;
   placeholder?: string;
@@ -26,28 +35,33 @@ export const Select = React.forwardRef<
   (
     {
       value,
+      name,
       defaultValue,
       placeholder = 'Select...',
       options,
       disabled = false,
       invalid = false,
       onValueChange,
+      ...triggerProps
     },
     ref,
   ) => {
     return (
       <SelectPrimitive.Root
+        name={name}
+        disabled={disabled}
         value={value}
         defaultValue={defaultValue}
         onValueChange={onValueChange}
       >
         <SelectPrimitive.Trigger
+          data-fg="select"
           ref={ref}
           className={[styles.trigger, invalid && styles.invalid]
             .filter(Boolean)
             .join(' ')}
-          disabled={disabled}
-          aria-invalid={invalid || undefined}
+          {...triggerProps}
+          aria-invalid={invalid || triggerProps['aria-invalid']}
         >
           <SelectPrimitive.Value placeholder={placeholder} />
 
@@ -55,10 +69,19 @@ export const Select = React.forwardRef<
         </SelectPrimitive.Trigger>
 
         <SelectPrimitive.Portal>
-          <SelectPrimitive.Content className={styles.content} position="popper">
-            <SelectPrimitive.Viewport className={styles.viewport}>
+          <SelectPrimitive.Content
+            data-fg="popup"
+            className={styles.content}
+            position="popper"
+            collisionPadding={8}
+          >
+            <SelectPrimitive.Viewport
+              data-fg="scroll"
+              className={styles.viewport}
+            >
               {options.map((option) => (
                 <SelectPrimitive.Item
+                  data-fg="item"
                   key={option.value}
                   value={option.value}
                   disabled={option.disabled}

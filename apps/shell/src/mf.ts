@@ -2,6 +2,7 @@ import {
   loadRemote,
   registerRemotes,
 } from '@module-federation/enhanced/runtime';
+declare const __DEV_SHELL__: boolean;
 
 import { type ComponentType, lazy } from 'react';
 
@@ -15,7 +16,9 @@ export const PROVIDERS: Array<{ alias: string; name: string; entry: string }> =
     {
       alias: 'planning',
       name: 'planning',
-      entry: 'http://localhost:8101/remoteEntry.js',
+      entry: !__DEV_SHELL__
+        ? new URL('/remotes/planning/remoteEntry.js', location.origin).href
+        : 'http://localhost:8101/remoteEntry.js',
     },
   ];
 
@@ -50,7 +53,9 @@ export function lazyProvider<Props = unknown>(
       );
     }
 
-    return { default: Component };
+    return {
+      default: Component,
+    };
   });
 }
 
