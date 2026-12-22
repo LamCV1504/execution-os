@@ -1,12 +1,13 @@
 .page {
   display: grid;
-  gap: var(--space-6);
 
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
-  width: min(1200px, 100%);
+  width: 100%;
   margin: 0 auto;
-  padding: var(--space-8);
+  padding: 0;
+  gap: var(--space-3);
+  > .form {margin-top:0}
 }
 
 .header {
@@ -92,9 +93,6 @@
 }
 
 @media (max-width: 768px) {
-  .page {
-    padding: var(--space-4);
-  }
 
   .header {
     flex-direction: column;
@@ -166,7 +164,7 @@
  color:inherit;text-decoration:none;padding:var(--space-2) var(--space-4);
  border-radius:var(--radius-full);
  &:hover { background:var(--color-background-subtle); }
- &[aria-current] {background:#116c60;color:white;}
+ &[aria-current] {background:var(--color-accent);color:var(--color-accent-foreground);}
 }
 .trend {
   display:flex; gap:3px; height:120px; overflow-x:auto;
@@ -200,6 +198,32 @@
   z-index: 10;
 }
 
+.tools {display:flex;align-items:center;flex-wrap:wrap;gap:16px;justify-content:space-between;
+ > * {min-width:min(220px,100%);max-width:100%}
+ > :has(details[open]) {flex-basis:100%}
+ > :has(details:not([open])) {padding:12px 18px}
+}
+.kpis,.overview,.primary,.secondary {display:grid;gap:var(--space-4);min-width:0;align-content:start}
+.kpis {grid-template-columns:repeat(3,minmax(0,1fr));
+ > div {display:grid;gap:6px;align-content:start;border-top:3px solid var(--color-accent)}
+ > div:nth-child(2){border-top-color:#13967f}
+ > div:nth-child(3){border-top-color:#9374d9}
+ h2 {font-variant-numeric:tabular-nums;margin:0}
+ progress {width:100%;height:8px}
+}
+.overview {grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);
+ .form {margin:0}
+ .cardHeader {border-top:1px solid var(--color-border);padding-block:16px}
+ .cardHeader > div {display:grid;gap:6px}
+ .heat {width:100%;max-width:288px;grid-template-columns:repeat(8,minmax(0,1fr));button{min-width:0;padding:0}}
+ progress {width:100%;height:9px}
+}
+@media(max-width:1000px){.overview{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.mini{bottom:calc(84px + env(safe-area-inset-bottom));max-width:calc(100vw - 32px);flex-wrap:wrap}}
+@media(max-width:600px){.kpis{grid-template-columns:minmax(0,1fr);gap:10px;
+ > div{grid-template-columns:1fr auto;align-items:center;padding:14px 18px}
+ progress{grid-column:1/-1}
+ } .tools > *{width:100%}}
 .weekLoad, .capacityFields {
  display: grid;
  gap: var(--space-3);

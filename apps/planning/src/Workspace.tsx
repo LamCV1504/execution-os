@@ -84,7 +84,7 @@ export function Workspace() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <Heading as="h1" size="xl">
+        <Heading as="h2" size="md">
           Execution OS
         </Heading>
         {session && (

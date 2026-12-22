@@ -232,7 +232,8 @@ export const focusHandlers = [
         (s: import('../agenda').Slot) =>
           s.id === input.scheduleId &&
           s.workingUnitId === input.workingUnitId &&
-          !s.confirmed,
+          !s.confirmed &&
+          !s.skipped,
       )
     )
       return conflict();

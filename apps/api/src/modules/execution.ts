@@ -230,7 +230,7 @@ export function execution(db: Database): Router {
           const slot =
             await tx.execute(sql`SELECT id FROM execution_os.schedule_slots
             WHERE owner=${owner} AND working_unit_id=${unit.id} AND id=${input.scheduleId}
-            AND NOT cancelled AND NOT confirmed FOR UPDATE`);
+            AND NOT cancelled AND NOT confirmed AND NOT skipped FOR UPDATE`);
           if (!slot.rows.length)
             throw new HttpError(409, 'Schedule unavailable for this unit');
         }

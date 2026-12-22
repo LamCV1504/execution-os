@@ -284,6 +284,7 @@ export function planning(db: Database): Router {
     description: milestone.entries.description,
     status: milestone.entries.status,
     scheduledAt: date,
+    dueDate: date,
     estimatedSessions: v.optional(
       v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(99999)),
     ),
@@ -333,11 +334,61 @@ export function planning(db: Database): Router {
             ? sql`coalesce(${units.completedAt},now())`
             : null;
       return db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${owner}))`);
+        const [before] = await tx
+          .select({ status: units.status })
+          .from(units)
+          .where(whereUnit(owner, req.params))
+          .for('update');
+        if (!before) throw new HttpError(404, 'Working unit not found');
+        if (patch.status === 'COMPLETED' || patch.status === 'CANCELLED') {
+          const busy = await tx.execute(
+            sql`SELECT id FROM execution_os.focus_sessions WHERE owner=${owner} AND working_unit_id=${req.params.uid} AND status IN ('RUNNING','PAUSED')`,
+          );
+          if (busy.rows.length)
+            throw new HttpError(
+              409,
+              'Finish or cancel the current session first',
+            );
+        }
         const [saved] = await tx
           .update(units)
           .set({ ...patch, completedAt, updatedAt: new Date() })
           .where(whereUnit(owner, req.params))
           .returning();
+        if (
+          saved &&
+          ['COMPLETED', 'CANCELLED'].includes(before.status) &&
+          ['TODO', 'IN_PROGRESS'].includes(saved.status)
+        ) {
+          const [goal] = await tx
+            .select({ status: goals.status })
+            .from(goals)
+            .where(owned(owner, saved.goalId));
+          if (goal?.status !== 'ACTIVE')
+            throw new HttpError(409, 'Reopen the goal first');
+          const progress = { status: 'IN_PROGRESS', updatedAt: new Date() };
+          await tx
+            .update(tasks)
+            .set(progress)
+            .where(
+              and(
+                eq(tasks.owner, owner),
+                eq(tasks.id, saved.taskId),
+                eq(tasks.status, 'COMPLETED'),
+              ),
+            );
+          await tx
+            .update(milestones)
+            .set(progress)
+            .where(
+              and(
+                eq(milestones.owner, owner),
+                eq(milestones.id, saved.milestoneId),
+                eq(milestones.status, 'COMPLETED'),
+              ),
+            );
+        }
         if (saved && ['COMPLETED', 'CANCELLED'].includes(saved.status)) {
           await tx.execute(sql`UPDATE execution_os.schedule_slots SET cancelled=true
             WHERE owner=${owner} AND working_unit_id=${saved.id}

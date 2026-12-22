@@ -26,7 +26,7 @@ export function agenda(db: Database): Router {
     '/',
     route(async (_, owner) => {
       const units = await db.execute(sql`
-      SELECT u.id,u.goal_id AS "goalId",u.title,u.status,u.scheduled_at AS "scheduledAt",
+      SELECT u.id,u.goal_id AS "goalId",u.title,u.status,u.scheduled_at AS "scheduledAt",u.due_date AS "dueDate",
         u.completed_at AS "completedAt",t.title AS "taskTitle",
         (t.status IN ('TODO','IN_PROGRESS') AND m.status IN ('TODO','IN_PROGRESS')) AS eligible
       FROM execution_os.working_units u
@@ -35,7 +35,7 @@ export function agenda(db: Database): Router {
       WHERE u.owner=${owner} ORDER BY u.created_at`);
       const slots =
         await db.execute(sql`SELECT id,working_unit_id AS "workingUnitId",
-      day::text,clock,minutes,series_id AS "seriesId",original_day::text AS "originalDay",original_clock AS "originalClock",moves,confirmed,
+      day::text,clock,minutes,series_id AS "seriesId",original_day::text AS "originalDay",original_clock AS "originalClock",moves,confirmed,skipped,
       EXISTS(SELECT 1 FROM execution_os.focus_sessions f WHERE f.schedule_id=schedule_slots.id AND f.owner=schedule_slots.owner AND f.status IN ('RUNNING','PAUSED')) AS active FROM execution_os.schedule_slots
       WHERE owner=${owner} AND NOT cancelled ORDER BY day,clock`);
       const history = await db
@@ -134,6 +134,26 @@ export function agenda(db: Database): Router {
     }),
   );
   router.patch(
+    '/slots/:id/skip',
+    route(async (req, owner) => {
+      const { skipped } = v.parse(
+        v.strictObject({ skipped: v.boolean() }),
+        req.body,
+      );
+      return db.transaction(async (tx) => {
+        const slotId = v.parse(id, req.params.id);
+        await tx.execute(
+          sql`SELECT id FROM execution_os.schedule_slots WHERE owner=${owner} AND id=${slotId} FOR UPDATE`,
+        );
+        return (
+          await tx.execute(sql`UPDATE execution_os.schedule_slots s SET skipped=${skipped}
+       WHERE s.owner=${owner} AND s.id=${slotId} AND NOT s.cancelled AND NOT s.confirmed
+       AND NOT EXISTS(SELECT 1 FROM execution_os.focus_sessions f WHERE f.schedule_id=s.id AND f.status IN ('RUNNING','PAUSED','COMPLETED')) RETURNING id`)
+        ).rows[0];
+      });
+    }),
+  );
+  router.patch(
     '/slots/:id/confirmation',
     route(async (req, owner) => {
       const { confirmed } = v.parse(
@@ -142,7 +162,7 @@ export function agenda(db: Database): Router {
       );
       return (
         await db.execute(sql`UPDATE execution_os.schedule_slots s SET confirmed=${confirmed}
-      WHERE s.owner=${owner} AND s.id=${v.parse(id, req.params.id)} AND NOT s.cancelled
+      WHERE s.owner=${owner} AND s.id=${v.parse(id, req.params.id)} AND NOT s.cancelled AND NOT s.skipped
       AND (NOT ${confirmed} OR EXISTS(SELECT 1 FROM execution_os.focus_sessions f WHERE f.owner=s.owner AND f.schedule_id=s.id AND f.status='COMPLETED'))
       AND NOT EXISTS(SELECT 1 FROM execution_os.focus_sessions f WHERE f.owner=s.owner AND f.schedule_id=s.id AND f.status IN ('RUNNING','PAUSED'))
       RETURNING s.id`)
@@ -183,7 +203,7 @@ export function agenda(db: Database): Router {
       moves=moves||jsonb_build_array(jsonb_build_object('day',day,'clock',clock,'minutes',minutes,'at',now(),'reason',${v.parse(v.optional(v.pipe(v.string(), v.maxLength(250)), ''), req.body.reason)}::text)),
       day=${s.day}::date,
       clock=${s.clock},minutes=${s.minutes} WHERE owner=${owner} AND id=${v.parse(id, req.params.id)}
-      AND working_unit_id=${s.workingUnitId} AND NOT cancelled AND NOT confirmed RETURNING id`)
+      AND working_unit_id=${s.workingUnitId} AND NOT cancelled AND NOT confirmed AND NOT skipped RETURNING id`)
       ).rows[0];
     }),
   );

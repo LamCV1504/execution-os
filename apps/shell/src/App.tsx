@@ -1,5 +1,5 @@
 import { Component, type ReactNode, Suspense } from 'react';
-import { Alert, Text } from '@execution-os/design-system';
+import { Alert, Text, WorkspaceFrame } from '@execution-os/design-system';
 import { lazyProvider } from './mf';
 
 // ProviderBoundary catches the lazy() rejection that fires when a provider's
@@ -36,13 +36,15 @@ class ProviderBoundary extends Component<
   }
 }
 
-const PlanningApp = lazyProvider('planning', 'App');
+const PlanningApp = lazyProvider<{ embedded: boolean }>('planning', 'App');
 
 export function App() {
   return (
-    <ProviderBoundary name="planning">
-      <PlanningApp />
-    </ProviderBoundary>
+    <WorkspaceFrame>
+      <ProviderBoundary name="planning">
+        <PlanningApp embedded />
+      </ProviderBoundary>
+    </WorkspaceFrame>
   );
 }
 

@@ -138,6 +138,7 @@ export interface WorkingUnit {
    * Execution happens through FocusSession.
    */
   scheduledAt?: ISODateString;
+  dueDate?: ISODateString;
 
   /**
    * Rough planning estimate.

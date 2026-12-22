@@ -8,7 +8,16 @@ async function verifyDemo() {
     page.on('pageerror', error => console.error('Browser error:',error.message));
     page.setDefaultTimeout(8000);
     const click = (name) => page.getByRole('button',{name,exact:true}).first().click();
-    await page.goto('http://localhost:8101/');
+    await page.goto(process.env.DEMO_URL ?? 'http://localhost:8101/');
+    await expect(page.getByRole('navigation',{name:'Main'})).toHaveCount(1,{timeout:30000});
+    await expect(page.getByRole('heading',{name:'Home',exact:true})).toBeVisible();
+    await page.setViewportSize({width:390,height:844});
+    await expect(page.getByText(/Current streak:/)).toBeVisible({timeout:30000});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.getByRole('button',{name:'Dark mode'}).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+    await page.getByRole('button',{name:'Dark mode'}).click();
+    await page.setViewportSize({width:1366,height:900});
     await expect(page.getByText(/Demo · Changes/)).toBeVisible({timeout:30000});
     await page.getByRole('link',{name:'Planning'}).click();
     await page.getByRole('link',{name:'Weekly Plan'}).click();
@@ -30,6 +39,10 @@ async function verifyDemo() {
     await click('Add slot');
     await expect.poll(()=>conflict).toContain('Overlapping slots');
     expect(await countSlots()).toBe(1);
+    await expect(page.getByText('25 min scheduled',{exact:true})).toBeVisible();
+    await click('Skip slot');
+    await expect(page.getByText('0 min scheduled',{exact:true})).toBeVisible();
+    await click('Restore slot');
     await expect(page.getByText('25 min scheduled',{exact:true})).toBeVisible();
     await click('Capacity');
     await page.getByRole('dialog').locator('input[type=number]').evaluateAll(inputs=>inputs.forEach(input=>input.value='0'));
@@ -207,6 +220,17 @@ async function verifyDemo() {
     await click('Invalidate');
     await expect(page.getByText(/Invalidated — excluded/)).toBeVisible();
     await expect(page.getByText(/— .* · 0 min focused/)).toBeVisible();
+    if(await page.getByRole('dialog').isVisible()) await click('Done for now');
+    await page.getByRole('link',{name:'Planning'}).click();
+    await page.getByRole('link',{name:'Weekly Plan'}).click();
+    await page.locator('input[name=day]').fill('2020-01-01');
+    await click('Add slot');
+    await expect(page.getByText('Needs attention')).toBeVisible();
+    await click('Plan next week');
+    await expect(page.locator('input[name=reason]')).toHaveValue('Continue next week');
+    await click('Save changes');
+    await expect(page.getByText('Needs attention')).toHaveCount(0);
+    await expect(page.getByText('Schedule history (1)').first()).toBeVisible();
   } finally {
     await browser.close();
   }

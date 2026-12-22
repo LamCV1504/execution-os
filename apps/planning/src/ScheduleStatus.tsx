@@ -10,6 +10,7 @@ export function ScheduleStatus({
   history: FocusSession[];
 }) {
   const [save, result] = agendaApi.useConfirmSlotMutation();
+  const [skip, change] = agendaApi.useSkipSlotMutation();
   const r = scheduleResult(slot, history, dayOf(Date.now()));
   return (
     <div>
@@ -17,6 +18,18 @@ export function ScheduleStatus({
         {r.state} · {r.count} sessions{' '}
         {r.count > 0 && (r.punctual ? '· On time' : '· Off schedule')}
       </Text>
+      {!slot.active && !slot.confirmed && !r.count && (
+        <Button
+          variant="secondary"
+          disabled={change.isLoading}
+          onClick={() => void skip({ id: slot.id, skipped: !slot.skipped })}
+        >
+          {slot.skipped ? 'Restore slot' : 'Skip slot'}
+        </Button>
+      )}
+      {change.isError && (
+        <Text>Could not change slot. Refresh and try again.</Text>
+      )}
       {!slot.active && (slot.confirmed || r.count > 0) && (
         <Button
           variant="secondary"

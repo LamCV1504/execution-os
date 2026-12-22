@@ -61,7 +61,7 @@ const planningHandlers = [
           .map((u) => u.id),
       );
       if (
-        [saved.active, ...(saved.history ?? [])].some(
+        [saved.active, ...(saved.history ?? []), ...(saved.archive ?? [])].some(
           (s) =>
             s &&
             (affected.has(s.workingUnitId) ||
@@ -94,9 +94,30 @@ const planningHandlers = [
         } else if (!unit) return new HttpResponse(null, { status: 404 });
         else if (request.method === 'DELETE')
           units.splice(units.indexOf(unit), 1);
-        else if (request.method === 'PATCH')
+        else if (request.method === 'PATCH') {
+          const status = (body as Partial<WorkingUnit>).status;
+          if (
+            status &&
+            ['COMPLETED', 'CANCELLED'].includes(status) &&
+            focusState().active?.workingUnitId === unit.id
+          )
+            return new HttpResponse(null, { status: 409 });
+          if (
+            status &&
+            ['TODO', 'IN_PROGRESS'].includes(status) &&
+            ['COMPLETED', 'CANCELLED'].includes(unit.status)
+          ) {
+            if (db.goals.find((g) => g.id === m.goalId)?.status !== 'ACTIVE')
+              return new HttpResponse(null, { status: 409 });
+            for (const parent of [m, result])
+              if (parent.status === 'COMPLETED')
+                Object.assign(parent, {
+                  status: 'IN_PROGRESS',
+                  updatedAt: now,
+                });
+          }
           Object.assign(unit, body, { updatedAt: now });
-        else return new HttpResponse(null, { status: 405 });
+        } else return new HttpResponse(null, { status: 405 });
         unit.completedAt =
           unit.status === 'COMPLETED' ? (unit.completedAt ?? now) : undefined;
         if (unit.status === 'COMPLETED' || unit.status === 'CANCELLED') {
@@ -105,7 +126,8 @@ const planningHandlers = [
             JSON.stringify(
               slots().filter(
                 (s) =>
-                  protectedSlot(s) || s.workingUnitId !== unit.id ||
+                  protectedSlot(s) ||
+                  s.workingUnitId !== unit.id ||
                   Date.parse(s.day + 'T' + (s.clock ?? '23:59:59') + '+07:00') <
                     Date.now(),
               ),
@@ -208,6 +230,7 @@ handlers.push(
       units,
       slots: slots().filter(
         (s) =>
+          !s.skipped &&
           s.day >= start &&
           s.day < weekEnd(start) &&
           units.some((u) => u.id === s.workingUnitId),
@@ -283,6 +306,15 @@ handlers.push(
       },
     });
   }),
+  http.patch('/api/agenda/slots/:id/skip', async ({ request, params }) => {
+    const list = slots(),
+      slot = list.find((s) => s.id === params.id);
+    if (!slot || protectedSlot(slot))
+      return new HttpResponse(null, { status: 409 });
+    slot.skipped = ((await request.json()) as { skipped: boolean }).skipped;
+    localStorage.setItem(scheduleKey, JSON.stringify(list));
+    return HttpResponse.json({ data: { id: slot.id } });
+  }),
   http.patch(
     '/api/agenda/slots/:id/confirmation',
     async ({ request, params }) => {
@@ -292,6 +324,7 @@ handlers.push(
       const state = focusState();
       if (
         !slot ||
+        slot.skipped ||
         state.active?.scheduleId === slot.id ||
         (confirmed &&
           !state.history?.some(
@@ -333,7 +366,9 @@ handlers.push(
         list.some(
           (s) =>
             s.id === id &&
-            (s.confirmed || (request.method === 'DELETE' && protectedSlot(s))),
+            (s.confirmed ||
+              s.skipped ||
+              (request.method === 'DELETE' && protectedSlot(s))),
         )
       )
         return new HttpResponse(null, { status: 409 });

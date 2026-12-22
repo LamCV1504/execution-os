@@ -200,6 +200,9 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
                   title: String(data.get('title')).trim(),
                   description: String(data.get('description')).trim(),
                   estimatedSessions: Number(data.get('estimate')),
+                  dueDate: data.get('dueDate')
+                    ? new Date(String(data.get('dueDate'))).toISOString()
+                    : null,
                   scheduledAt: time
                     ? new Date(String(time)).toISOString()
                     : null,
@@ -223,6 +226,13 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
                       name="description"
                       maxLength={4000}
                       defaultValue={current?.description ?? ''}
+                    />
+                  </Field>
+                  <Field label="Deadline">
+                    <Input
+                      name="dueDate"
+                      type="datetime-local"
+                      defaultValue={localTime(current?.dueDate)}
                     />
                   </Field>
                   <Field label="Scheduled time">

@@ -114,7 +114,16 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         .expect(200);
       expect(
         (await home.get('/api/agenda').expect(200)).body.data.slots,
-      ).toContainEqual({ ...slot, id: slotId, clock: '20:00' });
+      ).toContainEqual(
+        expect.objectContaining({
+          ...slot,
+          id: slotId,
+          clock: '20:00',
+          originalDay: slot.day,
+          originalClock: null,
+          moves: [expect.objectContaining({ day: slot.day, clock: null })],
+        }),
+      );
       const week = '/api/weeks/2098-12-29';
       await home.post(week).send({ action: 'commit', revision: 0 }).expect(200);
       await office
@@ -149,11 +158,10 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
             .expect(200)
         ).body.data.completedAt,
       ).toBeNull();
-      await home
-        .patch(plan + '/' + m.id)
-        .send({ status: 'TODO' })
-        .expect(200);
-      await home.patch(urlTask).send({ status: 'TODO' }).expect(200);
+      expect((await office.get(plan)).body.data[0]).toMatchObject({
+        status: 'IN_PROGRESS',
+        tasks: [{ status: 'IN_PROGRESS' }],
+      });
       const checklist = '/api/working-units/' + u.id + '/checklist';
       await stranger.get(checklist).expect(404);
       const item = (
@@ -183,7 +191,48 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         .post(path)
         .send({ ...linked, goalId: otherGoal.id })
         .expect(404);
-      const first = (await home.post(path).send(linked).expect(200)).body.data;
+      const cycles = '/api/cycles';
+      const today = (await home.get(cycles).expect(200)).body.data.today;
+      await home
+        .post(cycles)
+        .send({
+          action: 'create',
+          title: 'IELTS',
+          startDate: today,
+          endDate: '2099-01-01',
+        })
+        .expect(200);
+      const cycleId = (await home.get(cycles)).body.data.cycles[0].id;
+      await home
+        .post(cycles)
+        .send({ action: 'assign', id: cycleId, unitId: u.id })
+        .expect(200);
+      await office.post(path).send(linked).expect(409);
+      await home
+        .post(cycles)
+        .send({ action: 'activate', id: cycleId })
+        .expect(200);
+      const scheduleId = (
+        await home
+          .post('/api/agenda')
+          .send({ ...slot, day: today })
+          .expect(200)
+      ).body.data.id;
+      const first = (
+        await home
+          .post(path)
+          .send({ ...linked, scheduleId })
+          .expect(200)
+      ).body.data;
+      expect(first.scheduleId).toBe(scheduleId);
+      await office.patch(unitUrl).send({ status: 'COMPLETED' }).expect(409);
+      const close = {
+        action: 'close',
+        id: cycleId,
+        review: 'Practice',
+        reasons: { [u.id]: 'Needs review' },
+      };
+      await office.post(cycles).send(close).expect(409);
       expect(first.task).toBe('Study');
       await pool.query(
         "UPDATE execution_os.focus_sessions SET resumed_at=now()-interval '10 seconds' WHERE id=$1",
@@ -196,9 +245,14 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
           .expect(200)
       ).body.data;
       expect(paused.elapsedMs).toBeGreaterThanOrEqual(9990);
+      await office.patch(unitUrl).send({ status: 'CANCELLED' }).expect(409);
       await home
         .patch(path + '/' + first.id)
         .send({ action: 'complete', revision: 1 })
+        .expect(200);
+      await office
+        .patch('/api/agenda/slots/' + scheduleId + '/confirmation')
+        .send({ confirmed: true })
         .expect(200);
       const second = (await office.post(path).send(linked).expect(200)).body
         .data;
@@ -264,10 +318,24 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         elapsedMs: 60000,
       });
       expect((await stranger.get(path)).body.data.history).toEqual([]);
+      await office.post(cycles).send(close).expect(200);
+      const reviewed = (await home.get(cycles)).body.data.cycles;
+      expect(reviewed).toMatchObject([
+        { status: 'CLOSED' },
+        { status: 'DRAFT', items: [{ unitId: u.id, carryCount: 1 }] },
+      ]);
+      await home.post(path).send(linked).expect(409);
     } finally {
       try {
         await pool.query(
           'DELETE FROM execution_os.focus_sessions WHERE owner = $1',
+          [owner],
+        );
+        await pool.query('DELETE FROM execution_os.cycles WHERE owner=$1', [
+          owner,
+        ]);
+        await pool.query(
+          'DELETE FROM execution_os.weekly_plans WHERE owner=$1',
           [owner],
         );
         await pool.query('DELETE FROM execution_os.goals WHERE owner = $1', [

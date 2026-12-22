@@ -3,9 +3,10 @@ import type { FocusSession, WorkingUnit } from '@execution-os/contracts';
 
 export type Entry = Pick<
   WorkingUnit,
-  'id' | 'title' | 'status' | 'scheduledAt' | 'completedAt'
+  'id' | 'title' | 'status' | 'scheduledAt' | 'completedAt' | 'dueDate'
 > & { goalId: string; taskTitle: string; eligible: boolean };
 export type Slot = {
+  skipped?: boolean;
   originalClock?: string | null;
   confirmed?: boolean;
   active?: boolean;
@@ -43,6 +44,14 @@ export const agendaApi = baseApi
   .enhanceEndpoints({ addTagTypes: ['Plan', 'Focus', 'Agenda'] })
   .injectEndpoints({
     endpoints: (builder) => ({
+      skipSlot: builder.mutation<unknown, { id: string; skipped: boolean }>({
+        query: ({ id, skipped }) => ({
+          url: '/agenda/slots/' + id + '/skip',
+          method: 'PATCH',
+          body: { skipped },
+        }),
+        invalidatesTags: ['Agenda'],
+      }),
       agenda: builder.query<Agenda, void>({
         query: () => '/agenda',
         transformResponse: ({ data }: { data: Agenda }) => data,

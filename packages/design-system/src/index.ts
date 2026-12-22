@@ -1,5 +1,6 @@
 import './styles/index.scss';
 
+export { WorkspaceFrame } from './WorkspaceFrame';
 export type { AlertProps, AlertVariant } from './components/Alert';
 export { Alert } from './components/Alert';
 export type { BadgeProps, BadgeSize, BadgeVariant } from './components/Badge';

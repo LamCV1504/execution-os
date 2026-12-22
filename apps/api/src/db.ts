@@ -106,6 +106,7 @@ export const units = schema.table('working_units', {
   title: text().notNull(),
   description: text(),
   scheduledAt: instant('scheduled_at'),
+  dueDate: instant('due_date'),
   completedAt: instant('completed_at'),
   status: text().notNull().default('TODO'),
   estimatedSessions: integer('estimated_sessions').notNull().default(1),

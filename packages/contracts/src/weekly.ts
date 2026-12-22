@@ -5,6 +5,8 @@ export function scheduleResult(
     originalDay?: string;
     originalClock?: string | null;
     confirmed?: boolean;
+    skipped?: boolean;
+    moves?: { minutes: number }[];
     active?: boolean;
   },
   history: FocusSession[],
@@ -26,14 +28,24 @@ export function scheduleResult(
     ? Math.abs(first - start) <= tolerance * 60000
     : first >= start && first < start + 86400000;
   const done = !!slot.confirmed && valid.length > 0;
-  const state = done
-    ? 'Completed'
-    : slot.active || valid.length
-      ? 'In progress'
-      : slot.day < today
-        ? 'Missed'
-        : 'Scheduled';
-  return { state, done, punctual, count: valid.length };
+  const state = slot.skipped
+    ? 'Skipped'
+    : done
+      ? 'Completed'
+      : slot.active || valid.length
+        ? 'In progress'
+        : slot.day < today
+          ? 'Missed'
+          : 'Scheduled';
+  const remaining = Math.max(
+    0,
+    Math.ceil(
+      ((slot.moves?.[0]?.minutes ?? slot.minutes) * 60000 -
+        valid.reduce((sum, s) => sum + s.elapsedMs, 0)) /
+        60000,
+    ),
+  );
+  return { state, done, punctual, count: valid.length, remaining };
 }
 export interface WeekSlot {
   id: string;

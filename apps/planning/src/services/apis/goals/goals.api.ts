@@ -43,6 +43,7 @@ export const goalsApi = baseApi
             description?: string;
             status?: WorkingUnit['status'];
             scheduledAt?: string | null;
+            dueDate?: string | null;
             estimatedSessions?: number;
           };
         }

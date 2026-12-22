@@ -1,3 +1,5 @@
+ALTER TABLE execution_os.working_units ADD COLUMN IF NOT EXISTS due_date timestamptz;
+ALTER TABLE execution_os.schedule_slots ADD COLUMN IF NOT EXISTS skipped boolean NOT NULL DEFAULT false;
 ALTER TABLE execution_os.schedule_slots ADD COLUMN IF NOT EXISTS confirmed boolean NOT NULL DEFAULT false;
 ALTER TABLE execution_os.focus_sessions ADD COLUMN IF NOT EXISTS schedule_id uuid REFERENCES execution_os.schedule_slots(id);
 CREATE INDEX IF NOT EXISTS sessions_per_schedule ON execution_os.focus_sessions(owner,schedule_id) WHERE schedule_id IS NOT NULL;

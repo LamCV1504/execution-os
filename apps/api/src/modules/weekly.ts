@@ -47,7 +47,7 @@ async function load(db: Database, owner: string, start: string) {
   const slots = (
     await db.execute<WeekSlot & Record<string, unknown>>(sql`
  SELECT id,working_unit_id AS "workingUnitId",day::text,clock,minutes
- FROM execution_os.schedule_slots WHERE owner=${owner} AND NOT cancelled
+ FROM execution_os.schedule_slots WHERE owner=${owner} AND NOT cancelled AND NOT skipped
  AND day>=${start}::date AND day<${end}::date ORDER BY day,clock,id`)
   ).rows;
   const work = await db

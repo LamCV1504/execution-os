@@ -1,5 +1,7 @@
 import { goalPercent, repeatDays, overlaps } from '@execution-os/contracts';
 import { useEffect, useState } from 'react';
+import { scheduleResult } from '@execution-os/contracts';
+const overdue = (u: Entry) => !!u.dueDate && Date.parse(u.dueDate) < Date.now();
 import { ScheduleStatus, Adherence } from './ScheduleStatus';
 import type { FocusSession } from '@execution-os/contracts';
 import {
@@ -29,7 +31,6 @@ import {
 import { goalsApi } from './services/apis/goals/goals.api';
 import styles from './App.module.scss';
 
-const pages = ['Home', 'Goals', 'Planning', 'Insights'];
 const pageName = () => location.hash.slice(2).split('/')[0] || 'home';
 const focus = (unit: Entry, scheduleId?: string) =>
   window.dispatchEvent(
@@ -51,7 +52,7 @@ function Weekly({
   const [view, setView] = useState(
     () => localStorage.getItem('weekly-view') || 'Board',
   );
-  const [edit, select] = useState<Slot>();
+  const [edit, select] = useState<Slot & { carry?: boolean }>();
   const [pattern, setPattern] = useState('Once');
   const [warning, warn] = useState('');
   const [write, save] = agendaApi.useWriteSlotMutation();
@@ -60,6 +61,16 @@ function Weekly({
     shift * 7 - ((new Date(today).getUTCDay() + 6) % 7),
   );
   const days = Array.from({ length: 7 }, (_, i) => offset(start, i));
+  const backlog = slots.filter(
+    (s) =>
+      s.day < today &&
+      !s.skipped &&
+      !s.active &&
+      units.some((u) => u.id === s.workingUnitId) &&
+      !scheduleResult(s, history, today).done,
+  );
+  const late = units.filter(overdue);
+  const nextMonday = offset(today, 7 - ((new Date(today).getUTCDay() + 6) % 7));
   const visible = slots
     .filter(
       (s) =>
@@ -90,64 +101,68 @@ function Weekly({
               ))}
             </details>
           )}
-          {slots.some((other) => other.id !== s.id && overlaps(s, other)) && (
-            <Text>Time conflict</Text>
-          )}
-          <div className={styles.actions}>
-            {s.seriesId &&
-              slots.some(
-                (other) =>
-                  other.seriesId === s.seriesId &&
-                  other.day >= today &&
-                  (other.originalDay ?? other.day) > (s.originalDay ?? s.day),
-              ) && (
-                <Button
-                  variant="secondary"
-                  disabled={save.isLoading}
-                  onClick={() => {
-                    if (
-                      confirm(
-                        'Keep this slot and stop later repeats in this series?',
-                      )
-                    ) {
-                      select(undefined);
-                      void write({ id: 'series/' + s.id });
-                    }
-                  }}
-                >
-                  Stop repeats
-                </Button>
-              )}
-            <Button disabled={s.confirmed} onClick={() => focus(unit, s.id)}>
-              Focus
-            </Button>
-            <Button
-              disabled={s.confirmed}
-              variant="secondary"
-              onClick={() => select(s)}
-            >
-              Edit
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={
-                save.isLoading ||
-                s.confirmed ||
-                s.active ||
-                history.some(
-                  (h) => h.scheduleId === s.id && h.status === 'COMPLETED',
-                )
-              }
-              onClick={() => {
-                if (confirm('Remove this slot only?')) {
-                  select(undefined);
-                  void write({ id: s.id });
+          {!s.skipped &&
+            slots.some(
+              (other) =>
+                !other.skipped && other.id !== s.id && overlaps(s, other),
+            ) && <Text>Time conflict</Text>}
+          {!s.skipped && (
+            <div className={styles.actions}>
+              {s.seriesId &&
+                slots.some(
+                  (other) =>
+                    other.seriesId === s.seriesId &&
+                    other.day >= today &&
+                    (other.originalDay ?? other.day) > (s.originalDay ?? s.day),
+                ) && (
+                  <Button
+                    variant="secondary"
+                    disabled={save.isLoading}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          'Keep this slot and stop later repeats in this series?',
+                        )
+                      ) {
+                        select(undefined);
+                        void write({ id: 'series/' + s.id });
+                      }
+                    }}
+                  >
+                    Stop repeats
+                  </Button>
+                )}
+              <Button disabled={s.confirmed} onClick={() => focus(unit, s.id)}>
+                Focus
+              </Button>
+              <Button
+                disabled={s.confirmed}
+                variant="secondary"
+                onClick={() => select(s)}
+              >
+                Edit
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={
+                  save.isLoading ||
+                  s.confirmed ||
+                  s.active ||
+                  history.some(
+                    (h) => h.scheduleId === s.id && h.status === 'COMPLETED',
+                  )
                 }
-              }}
-            >
-              Remove
-            </Button>
-          </div>
+                onClick={() => {
+                  if (confirm('Remove this slot only?')) {
+                    select(undefined);
+                    void write({ id: s.id });
+                  }
+                }}
+              >
+                Remove
+              </Button>
+            </div>
+          )}
         </div>
       );
     });
@@ -187,6 +202,52 @@ function Weekly({
           </Button>
         </div>
         <WeeklySummary key={'summary-' + start} days={days} units={units} />
+        {(backlog.length > 0 || late.length > 0) && (
+          <section className={styles.form}>
+            <Heading as="h2" size="md">
+              Needs attention
+            </Heading>
+            {late.map((u) => (
+              <Text key={u.id}>
+                Overdue · {u.title} · {new Date(u.dueDate!).toLocaleString()}
+              </Text>
+            ))}
+            {backlog.map((s) => {
+              const result = scheduleResult(s, history, today);
+              const unit = units.find((u) => u.id === s.workingUnitId)!;
+              return (
+                <div key={s.id} className={styles.actions}>
+                  <strong>
+                    {unit.title} · {s.day}
+                  </strong>
+                  <ScheduleStatus slot={s} history={history} />
+                  <Text>{result.remaining} min remaining</Text>
+                  {!s.confirmed && (
+                    <>
+                      <Button variant="secondary" onClick={() => select(s)}>
+                        Reschedule
+                      </Button>
+                      {result.remaining > 0 && (
+                        <Button
+                          onClick={() =>
+                            select({
+                              ...s,
+                              day: nextMonday,
+                              minutes: result.remaining,
+                              carry: true,
+                            })
+                          }
+                        >
+                          Plan next week
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
         <Adherence
           slots={slots}
           history={history}
@@ -207,12 +268,13 @@ function Weekly({
             </Button>
           ))}
           <Text>
-            {visible.reduce((n, s) => n + s.minutes, 0)} min scheduled
+            {visible.reduce((n, s) => n + (s.skipped ? 0 : s.minutes), 0)} min
+            scheduled
           </Text>
         </div>
         {units.length ? (
           <form
-            key={edit?.id ?? start}
+            key={edit ? edit.id + String(edit.carry) : start}
             className={styles.actions}
             onSubmit={async (e) => {
               e.preventDefault();
@@ -236,7 +298,9 @@ function Weekly({
               const conflicts = dates.filter((day) =>
                 slots.some(
                   (s) =>
-                    s.id !== edit?.id && overlaps(s, { day, clock, minutes }),
+                    !s.skipped &&
+                    s.id !== edit?.id &&
+                    overlaps(s, { day, clock, minutes }),
                 ),
               );
               if (
@@ -270,7 +334,15 @@ function Weekly({
                     : { dates }),
                 },
               });
-              if (!result.error) select(undefined);
+              if (!result.error) {
+                if (edit)
+                  move(
+                    Math.floor(
+                      (Date.parse(day) - Date.parse(start)) / 604800000,
+                    ) + shift,
+                  );
+                select(undefined);
+              }
             }}
           >
             <Field label="Working unit">
@@ -312,6 +384,7 @@ function Weekly({
               <Field label="Reason for change">
                 <Input
                   name="reason"
+                  defaultValue={edit.carry ? 'Continue next week' : ''}
                   maxLength={250}
                   placeholder="Urgent work, interruption…"
                 />
@@ -488,14 +561,15 @@ function Overview({ page }: { page: string }) {
       : today;
   const stats = days.find((d) => d.day === selected)!;
   const scheduled = (u: Entry) =>
-    data.slots.some((s) => s.workingUnitId === u.id && s.day === today) ||
-    !!(u.scheduledAt && dayOf(u.scheduledAt) === today);
+    data.slots.some(
+      (s) => !s.skipped && s.workingUnitId === u.id && s.day === today,
+    ) || !!(u.scheduledAt && dayOf(u.scheduledAt) === today);
   const slots = data.slots
-    .filter((s) => s.day === today)
+    .filter((s) => !s.skipped && s.day === today)
     .sort((a, b) => (a.clock ?? '99').localeCompare(b.clock ?? '99'));
   const times = (u: Entry) => slots.filter((s) => s.workingUnitId === u.id);
   const current = open
-    .filter((u) => scheduled(u) || u.status === 'IN_PROGRESS')
+    .filter((u) => overdue(u) || scheduled(u) || u.status === 'IN_PROGRESS')
     .sort((a, b) =>
       (times(a)[0]?.clock ?? '99').localeCompare(times(b)[0]?.clock ?? '99'),
     );
@@ -506,6 +580,9 @@ function Overview({ page }: { page: string }) {
         <Text tone="secondary">
           {u.taskTitle} · {u.status.replace('_', ' ')}
         </Text>
+        {overdue(u) && (
+          <Text>Overdue · {new Date(u.dueDate!).toLocaleString()}</Text>
+        )}
         {times(u).map((s) => (
           <div key={s.id}>
             {s.clock ?? 'Anytime'} · {s.minutes} min
@@ -523,28 +600,30 @@ function Overview({ page }: { page: string }) {
   );
   return (
     <>
-      <Field label="Area">
-        <Select
-          value={filter || '__all__'}
-          onValueChange={(value) => {
-            const next = value === '__all__' ? '' : value;
-            setArea(next);
-            localStorage.setItem('home-area', next);
-          }}
-          options={[
-            { label: 'All areas', value: '__all__' },
-            ...areas.map((value) => ({ label: value, value })),
-          ]}
-        />
-      </Field>
-      {page === 'home' && (
-        <DailyTargets
-          key={filter + today}
-          rules={rules}
-          today={today}
-          area={filter}
-        />
-      )}
+      <div className={styles.tools}>
+        <Field label="Area">
+          <Select
+            value={filter || '__all__'}
+            onValueChange={(value) => {
+              const next = value === '__all__' ? '' : value;
+              setArea(next);
+              localStorage.setItem('home-area', next);
+            }}
+            options={[
+              { label: 'All areas', value: '__all__' },
+              ...areas.map((value) => ({ label: value, value })),
+            ]}
+          />
+        </Field>
+        {page === 'home' && (
+          <DailyTargets
+            key={filter + today}
+            rules={rules}
+            today={today}
+            area={filter}
+          />
+        )}
+      </div>
       {page === 'insights' ? (
         <Insights
           key={selected + filter}
@@ -559,7 +638,7 @@ function Overview({ page }: { page: string }) {
       ) : (
         <>
           {stats.rule?.rest && <Text>Rest day · streaks protected</Text>}
-          <div className={styles.metrics}>
+          <div className={styles.kpis}>
             {metrics.map((title, i) => {
               const value = stats.values[i];
               const goal = stats.rule?.rest ? 0 : stats.rule?.values[i];
@@ -591,118 +670,131 @@ function Overview({ page }: { page: string }) {
           </div>
         </>
       )}
-      {page === 'home' && (
-        <Card surface="frost">
-          <div className={styles.form}>
-            <Heading as="h2" size="md">
-              Today · {today}
-            </Heading>
-            {current.length ? (
-              current.map(row)
-            ) : (
+      <div className={page === 'home' ? styles.overview : undefined}>
+        {page === 'home' && (
+          <div className={styles.primary}>
+            <Card surface="frost">
+              <div className={styles.form}>
+                <Heading as="h2" size="md">
+                  Today ·{' '}
+                  {new Date(today).toLocaleDateString('en-GB', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                    timeZone: 'UTC',
+                  })}
+                </Heading>
+                {current.length ? (
+                  current.map(row)
+                ) : (
+                  <Text>
+                    No scheduled work.{' '}
+                    <a href="#/planning/week">Plan this week</a> or choose a
+                    unit below.
+                  </Text>
+                )}
+                <details>
+                  <summary>
+                    Other available units ({open.length - current.length})
+                  </summary>
+                  {open.filter((u) => !current.includes(u)).map(row)}
+                </details>
+              </div>
+            </Card>
+            <CurrentCycle />
+          </div>
+        )}
+        <div className={page === 'home' ? styles.secondary : styles.metrics}>
+          <Card surface="frost">
+            <div className={styles.form}>
+              <Heading as="h2" size="md">
+                Activity · 8 weeks
+              </Heading>
               <Text>
-                No scheduled work. <a href="#/planning/week">Plan this week</a>{' '}
-                or choose a unit below.
+                Current streak: {streak} days · Best: {best} days
               </Text>
-            )}
-            <details>
-              <summary>
-                Other available units ({open.length - current.length})
-              </summary>
-              {open.filter((u) => !current.includes(u)).map(row)}
-            </details>
-          </div>
-        </Card>
-      )}
-      <div className={styles.metrics}>
-        <Card surface="frost">
-          <div className={styles.form}>
-            <Heading as="h2" size="md">
-              Activity · 8 weeks
-            </Heading>
-            <Text>
-              Current streak: {streak} days · Best: {best} days
-            </Text>
-            <Text>
-              Target streak: {targetRun} days · Best: {targetBest} days
-            </Text>
-            <div className={styles.heat}>
-              {days.map((d) => (
-                <button
-                  key={d.day}
-                  type="button"
-                  title={
-                    d.day +
-                    ' · ' +
-                    minutes(d.ms) +
-                    (d.rule?.rest ? ' · Rest day' : '')
-                  }
-                  aria-label={
-                    d.day +
-                    ' · ' +
-                    minutes(d.ms) +
-                    (d.rule?.rest ? ' · Rest day' : '')
-                  }
-                  aria-pressed={selected === d.day}
-                  style={{
-                    border: d.rule?.rest
-                      ? '2px dashed currentColor'
-                      : undefined,
-                    backgroundColor:
-                      'rgba(13,153,126,' +
-                      (d.ms ? Math.min(1, 0.3 + d.ms / 7200000) : 0.09) +
-                      ')',
-                  }}
-                  disabled={d.day > today}
-                  onClick={() => {
-                    location.hash = '/insights/history?date=' + d.day;
-                  }}
-                />
-              ))}
+              <Text>
+                Target streak: {targetRun} days · Best: {targetBest} days
+              </Text>
+              <div className={styles.heat}>
+                {days.map((d) => (
+                  <button
+                    key={d.day}
+                    type="button"
+                    title={
+                      d.day +
+                      ' · ' +
+                      minutes(d.ms) +
+                      (d.rule?.rest ? ' · Rest day' : '')
+                    }
+                    aria-label={
+                      d.day +
+                      ' · ' +
+                      minutes(d.ms) +
+                      (d.rule?.rest ? ' · Rest day' : '')
+                    }
+                    aria-pressed={selected === d.day}
+                    style={{
+                      border: d.rule?.rest
+                        ? '2px dashed currentColor'
+                        : undefined,
+                      backgroundColor:
+                        'rgba(13,153,126,' +
+                        (d.ms ? Math.min(1, 0.3 + d.ms / 7200000) : 0.09) +
+                        ')',
+                    }}
+                    disabled={d.day > today}
+                    onClick={() => {
+                      location.hash = '/insights/history?date=' + d.day;
+                    }}
+                  />
+                ))}
+              </div>
+              <Text>
+                {selected} ·{' '}
+                {minutes(days.find((d) => d.day === selected)?.ms ?? 0)} focused
+              </Text>
             </div>
-            <Text>
-              {selected} ·{' '}
-              {minutes(days.find((d) => d.day === selected)?.ms ?? 0)} focused
-            </Text>
-          </div>
-        </Card>
-        {page === 'home' && <CurrentCycle />}
-        <Card surface="frost">
-          <div className={styles.form}>
-            <Heading as="h2" size="md">
-              Active goals · execution
-            </Heading>
-            {!active.length && <a href="#/goals">Create a goal</a>}
-            {active.map((g) => {
-              const percent = goalPercent(
-                g.measure,
-                data.steps.filter((s) => s.goalId === g.id),
-              );
-              const items = units.filter((u) => u.goalId === g.id);
-              const done = items.filter((u) => u.status === 'COMPLETED').length;
-              return (
-                <div key={g.id}>
-                  <strong>{g.title}</strong>
-                  <Text>
-                    {g.area} · Goal: {percent === null ? '—' : percent + '%'}
-                  </Text>
-                  <Text>
-                    {items.length
-                      ? done + ' / ' + items.length + ' units completed'
-                      : 'No units yet'}
-                  </Text>
-                  {!!items.length && (
-                    <progress
-                      aria-label={g.title}
-                      value={done}
-                      max={items.length}
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+          </Card>
+          <Card surface="frost">
+            <div className={styles.form}>
+              <Heading as="h2" size="md">
+                Active goals · execution
+              </Heading>
+              {!active.length && <a href="#/goals">Create a goal</a>}
+              {active.map((g) => {
+                const percent = goalPercent(
+                  g.measure,
+                  data.steps.filter((s) => s.goalId === g.id),
+                );
+                const items = units.filter((u) => u.goalId === g.id);
+                const done = items.filter(
+                  (u) => u.status === 'COMPLETED',
+                ).length;
+                return (
+                  <div key={g.id}>
+                    <strong>{g.title}</strong>
+                    <Text>
+                      {g.area} · Goal: {percent === null ? '—' : percent + '%'}
+                    </Text>
+                    <Text>
+                      {items.length
+                        ? done + ' / ' + items.length + ' units completed'
+                        : 'No units yet'}
+                    </Text>
+                    {!!items.length && (
+                      <progress
+                        aria-label={g.title}
+                        value={done}
+                        max={items.length}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
       </div>
     </>
   );
@@ -719,22 +811,22 @@ export function Dashboard() {
   const cycles = page === 'planning' && route !== '#/planning/week';
   return (
     <>
-      <nav className={styles.actions} aria-label="Main">
-        {pages.map((p) => (
-          <a
-            key={p}
-            className={styles.navLink}
-            aria-current={p.toLowerCase() === page ? 'page' : undefined}
-            href={'#/' + p.toLowerCase()}
-          >
-            {p}
-          </a>
-        ))}
-      </nav>
       {page === 'planning' && (
-        <nav className={styles.actions}>
-          <a href="#/planning">Cycles</a> ·{' '}
-          <a href="#/planning/week">Weekly Plan</a>
+        <nav className={styles.actions} aria-label="Planning views">
+          <a
+            className={styles.navLink}
+            aria-current={cycles ? 'page' : undefined}
+            href="#/planning"
+          >
+            Cycles
+          </a>
+          <a
+            className={styles.navLink}
+            aria-current={!cycles ? 'page' : undefined}
+            href="#/planning/week"
+          >
+            Weekly Plan
+          </a>
         </nav>
       )}
       <FocusPanel>
