@@ -1,3 +1,4 @@
+import { Checkbox, Form, FormActions } from '@execution-os/design-system';
 import { CycleResources } from './CycleResources';
 import { reviewItems } from '@execution-os/contracts';
 import { useState, type FormEvent } from 'react';
@@ -152,7 +153,7 @@ export function Cycles() {
         <Heading as="h3" size="md">
           Plan a cycle
         </Heading>
-        <form className={styles.form} onSubmit={create}>
+        <Form check={checkCycleDates} className={styles.form} onSubmit={create}>
           <Field label="Cycle name">
             <Input
               name="title"
@@ -162,30 +163,6 @@ export function Cycles() {
               placeholder="100 days · Foundation"
             />
           </Field>
-          <div className={styles.actions}>
-            {[30, 60, 90, 100].map((days) => (
-              <Button
-                type="button"
-                variant="secondary"
-                key={days}
-                onClick={(e) => {
-                  const form = e.currentTarget.closest('form');
-                  const start =
-                    form?.querySelector<HTMLInputElement>('input[name=start]');
-                  const end =
-                    form?.querySelector<HTMLInputElement>('input[name=end]');
-                  if (start?.value && end)
-                    end.value = new Date(
-                      Date.parse(start.value) + (days - 1) * 86400000,
-                    )
-                      .toISOString()
-                      .slice(0, 10);
-                }}
-              >
-                {days} days
-              </Button>
-            ))}
-          </div>
           <div className={styles.grid}>
             <Field label="Start">
               <Input name="start" type="date" defaultValue={today} required />
@@ -202,18 +179,42 @@ export function Cycles() {
               />
             </Field>
           </div>
-          <div>
+          <FormActions>
+            {[30, 60, 90, 100].map((days) => (
+              <Button
+                type="button"
+                variant="secondary"
+                key={days}
+                onClick={(e) => {
+                  const form = e.currentTarget.closest('form');
+                  const start =
+                    form?.querySelector<HTMLInputElement>('input[name=start]');
+                  const end =
+                    form?.querySelector<HTMLInputElement>('input[name=end]');
+                  if (start?.value && end) {
+                    end.value = new Date(
+                      Date.parse(start.value) + (days - 1) * 86400000,
+                    )
+                      .toISOString()
+                      .slice(0, 10);
+                    end.dispatchEvent(new Event('input', { bubbles: true }));
+                  }
+                }}
+              >
+                {days} days
+              </Button>
+            ))}
+
             <Button disabled={isLoading}>Create draft</Button>
-          </div>
-        </form>
+          </FormActions>
+        </Form>
       </Card>
       {error && <Alert variant="danger">{error}</Alert>}
       {cycles.some((c) => c.items.some((i) => i.carryCount > 0)) && (
         <label>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={carryOnly}
-            onChange={(e) => filterCarry(e.target.checked)}
+            onCheckedChange={(v) => filterCarry(v === true)}
           />{' '}
           Show only carried units in lists
         </label>
@@ -267,7 +268,7 @@ export function Cycles() {
               <div className={styles.form}>
                 {c.status !== 'PENDING_REVIEW' &&
                   (available.length > 0 ? (
-                    <form
+                    <Form
                       className={styles.actions}
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -291,10 +292,12 @@ export function Cycles() {
                           }))}
                         />
                       </Field>
-                      <Button variant="secondary" disabled={isLoading}>
-                        Assign unit
-                      </Button>
-                    </form>
+                      <FormActions>
+                        <Button variant="secondary" disabled={isLoading}>
+                          Assign unit
+                        </Button>
+                      </FormActions>
+                    </Form>
                   ) : (
                     <Text>
                       No unassigned units. Create working units in Goals.
@@ -303,7 +306,8 @@ export function Cycles() {
                 {c.status === 'DRAFT' && (
                   <details>
                     <summary>Edit draft</summary>
-                    <form
+                    <Form
+                      check={checkCycleDates}
                       className={styles.form}
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -344,10 +348,10 @@ export function Cycles() {
                           />
                         </Field>
                       </div>
-                      <div>
+                      <FormActions>
                         <Button disabled={isLoading}>Save draft</Button>
-                      </div>
-                    </form>
+                      </FormActions>
+                    </Form>
                   </details>
                 )}
                 {c.status === 'DRAFT' ? (
@@ -377,7 +381,7 @@ export function Cycles() {
               </div>
             )}
             {reviewing && !closed && (
-              <form
+              <Form
                 className={styles.form}
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -417,37 +421,6 @@ export function Cycles() {
                   ) : (
                     <Text>Unfinished work will move to a new draft.</Text>
                   ))}
-                {open.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={(e) => {
-                      const form = e.currentTarget.form;
-                      if (!form) return;
-                      const reason = new FormData(form)
-                        .get(open[0].unitId)
-                        ?.toString()
-                        .trim();
-                      if (!reason) {
-                        setError(
-                          'Enter the first carry-over reason before copying.',
-                        );
-                        return;
-                      }
-                      setError('');
-                      for (const item of open.slice(1)) {
-                        const field = form.elements.namedItem(item.unitId);
-                        if (
-                          field instanceof HTMLInputElement &&
-                          !field.value.trim()
-                        )
-                          field.value = reason;
-                      }
-                    }}
-                  >
-                    Copy first reason to empty fields
-                  </Button>
-                )}
                 {open.map((i) => (
                   <Field
                     key={i.unitId}
@@ -461,7 +434,43 @@ export function Cycles() {
                     />
                   </Field>
                 ))}
-                <div className={styles.actions}>
+                <FormActions>
+                  {open.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={(e) => {
+                        const form = e.currentTarget.form;
+                        if (!form) return;
+                        const reason = new FormData(form)
+                          .get(open[0].unitId)
+                          ?.toString()
+                          .trim();
+                        if (!reason) {
+                          setError(
+                            'Enter the first carry-over reason before copying.',
+                          );
+                          return;
+                        }
+                        setError('');
+                        for (const item of open.slice(1)) {
+                          const field = form.elements.namedItem(item.unitId);
+                          if (
+                            field instanceof HTMLInputElement &&
+                            !field.value.trim()
+                          ) {
+                            field.value = reason;
+                            field.dispatchEvent(
+                              new Event('input', { bubbles: true }),
+                            );
+                          }
+                        }
+                      }}
+                    >
+                      Copy first reason to empty fields
+                    </Button>
+                  )}
+
                   <Button disabled={isLoading}>Review &amp; close</Button>
                   <Button
                     type="button"
@@ -470,12 +479,23 @@ export function Cycles() {
                   >
                     Back
                   </Button>
-                </div>
-              </form>
+                </FormActions>
+              </Form>
             )}
           </Card>
         );
       })}
     </section>
   );
+}
+
+function checkCycleDates(input: HTMLInputElement, form: HTMLFormElement) {
+  const start = form.elements.namedItem('start');
+  if (
+    input.name === 'end' &&
+    input.value &&
+    start instanceof HTMLInputElement &&
+    input.value < start.value
+  )
+    return 'End date must be on or after the start date.';
 }

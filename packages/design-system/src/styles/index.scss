@@ -77,3 +77,25 @@ html[data-ui-style="glass"] {
     }
   }
 }
+
+form > [data-form-actions] {
+  display: flex;
+  flex: 0 0 100%;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+:where(input[data-fg="radio"]) {
+  width: var(--choice-size);
+  height: var(--choice-size);
+  margin: 0;
+  flex: none;
+  vertical-align: middle;
+  accent-color: var(--color-accent);
+}

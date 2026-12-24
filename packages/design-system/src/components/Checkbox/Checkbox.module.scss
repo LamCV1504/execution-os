@@ -4,8 +4,9 @@
   justify-content: center;
 
   flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
+  vertical-align: middle;
+  width: var(--choice-size);
+  height: var(--choice-size);
 
   padding: 0;
 

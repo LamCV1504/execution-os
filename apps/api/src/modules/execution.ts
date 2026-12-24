@@ -1,3 +1,4 @@
+import { canFocusGoal, canFocusWork } from '@execution-os/contracts';
 import { Router } from 'express';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -17,7 +18,7 @@ const start = v.strictObject({
   mode: v.optional(v.picklist(['pomodoro', 'countdown', 'stopwatch'])),
   goalId: id,
   workingUnitId: id,
-  checklistItemId: id,
+  checklistItemId: v.optional(id),
   scheduleId: v.optional(id),
   task: title,
   plannedSeconds: v.pipe(
@@ -197,7 +198,7 @@ export function execution(db: Database): Router {
           .where(and(eq(goals.owner, owner), eq(goals.id, input.goalId)))
           .for('share');
         if (!goal) throw new HttpError(404, 'Goal not found');
-        if (goal.status !== 'ACTIVE')
+        if (!canFocusGoal(goal))
           throw new HttpError(409, 'Choose an active goal');
         await assertCycleAllowsFocus(tx, owner, input.workingUnitId);
         const [unit] = await tx
@@ -212,20 +213,24 @@ export function execution(db: Database): Router {
           )
           .for('share');
         if (!unit) throw new HttpError(404, 'Working unit not found');
-        if (unit.status === 'COMPLETED' || unit.status === 'CANCELLED')
+        if (!canFocusWork(unit))
           throw new HttpError(409, 'Reopen this unit before starting focus');
-        const [item] = await tx
-          .select()
-          .from(checklistItems)
-          .where(
-            and(
-              eq(checklistItems.owner, owner),
-              eq(checklistItems.workingUnitId, unit.id),
-              eq(checklistItems.id, input.checklistItemId),
-            ),
-          )
-          .for('share');
-        if (!item) throw new HttpError(404, 'Checklist item not found');
+        let checklistTitle: string | null = null;
+        if (input.checklistItemId) {
+          const [item] = await tx
+            .select()
+            .from(checklistItems)
+            .where(
+              and(
+                eq(checklistItems.owner, owner),
+                eq(checklistItems.workingUnitId, unit.id),
+                eq(checklistItems.id, input.checklistItemId),
+              ),
+            )
+            .for('share');
+          if (!item) throw new HttpError(404, 'Checklist item not found');
+          checklistTitle = item.title;
+        }
         if (input.scheduleId) {
           const slot =
             await tx.execute(sql`SELECT id FROM execution_os.schedule_slots
@@ -235,13 +240,20 @@ export function execution(db: Database): Router {
             throw new HttpError(409, 'Schedule unavailable for this unit');
         }
         const [parent] = await tx
-          .select({ task: tasks.status, subGoal: milestones.status })
+          .select({
+            task: tasks.status,
+            subGoal: milestones.status,
+            taskArchived: tasks.archivedAt,
+            subArchived: milestones.archivedAt,
+          })
           .from(tasks)
           .innerJoin(milestones, eq(milestones.id, tasks.milestoneId))
           .where(and(eq(tasks.owner, owner), eq(tasks.id, unit.taskId)))
           .for('update');
         if (
           !parent ||
+          parent.taskArchived ||
+          parent.subArchived ||
           ![parent.task, parent.subGoal].every(
             (status) => status === 'TODO' || status === 'IN_PROGRESS',
           )
@@ -262,7 +274,7 @@ export function execution(db: Database): Router {
           .values({
             ...input,
             task: unit.title,
-            checklistTitle: item.title,
+            checklistTitle,
             owner,
             status: 'RUNNING',
             startedAt: now,

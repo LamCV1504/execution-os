@@ -1,6 +1,11 @@
 import { cycleHandlers } from '../cycles.mock';
 import {
   emptyWeek,
+  goalLifecycle,
+  GoalStatus,
+  WorkingUnitStatus,
+  canFocusWork,
+  scheduleError,
   weekEnd,
   weekReport,
   updateWeek,
@@ -16,16 +21,27 @@ const key = 'execution-os.demo.planning.v1';
 const { milestones, ...initial } = planningGoal;
 export function read(): { goals: Goal[]; steps: Step[] } {
   const saved = localStorage.getItem(key);
-  return saved
-    ? JSON.parse(saved)
-    : {
-        goals: [initial],
-        steps: milestones.map(({ tasks, ...m }, position) => ({
-          ...m,
-          tasks,
-          position,
-        })),
-      };
+  if (saved) {
+    const db = JSON.parse(saved) as { goals: Goal[]; steps: Step[] };
+    let changed = false;
+    for (const g of db.goals) {
+      const patch = goalLifecycle(g);
+      if (patch.status) {
+        Object.assign(g, patch);
+        changed = true;
+      }
+    }
+    if (changed) localStorage.setItem(key, JSON.stringify(db));
+    return db;
+  }
+  return {
+    goals: [initial],
+    steps: milestones.map(({ tasks, ...m }, position) => ({
+      ...m,
+      tasks,
+      position,
+    })),
+  };
 }
 const planningHandlers = [
   '/api/goals/:id/milestones/:mid/tasks/:tid/working-units',
@@ -44,6 +60,59 @@ const planningHandlers = [
     const db = read(),
       plan = path.includes('/milestones'),
       id = plan ? params.mid : params.id;
+    if (body && typeof body === 'object') {
+      const value = body as Partial<Goal>;
+      if (
+        value.status &&
+        !Object.values(plan ? WorkingUnitStatus : GoalStatus).some(
+          (s) => s === value.status,
+        )
+      )
+        return new HttpResponse(null, { status: 400 });
+      if (!plan) {
+        const goal = {
+          status: GoalStatus.ACTIVE,
+          ...db.goals.find((g) => g.id === id),
+          ...value,
+        };
+        if (scheduleError(goal.status, goal.startDate, goal.targetDate))
+          return new HttpResponse(null, { status: 400 });
+        Object.assign(body, { status: goal.status }, goalLifecycle(goal));
+      }
+    }
+    if (request.method === 'PATCH' && body && typeof body === 'object') {
+      const patch = body as { archivedAt?: string; status?: string };
+      const active = focusState().active;
+      if (
+        active &&
+        active.goalId === params.id &&
+        (patch.archivedAt ||
+          (patch.status && !['ACTIVE', 'IN_PROGRESS'].includes(patch.status)))
+      ) {
+        const affected =
+          !plan ||
+          db.steps.some(
+            (m) =>
+              m.id === params.mid &&
+              m.tasks?.some(
+                (t) =>
+                  (!params.tid || t.id === params.tid) &&
+                  t.workingUnits?.some(
+                    (u) =>
+                      u.id === active.workingUnitId &&
+                      (!params.uid || params.uid === u.id),
+                  ),
+              ),
+          );
+        if (affected)
+          return HttpResponse.json(
+            {
+              message: 'Finish the active session before changing this status.',
+            },
+            { status: 409 },
+          );
+      }
+    }
     if (request.method === 'DELETE') {
       const saved = JSON.parse(
         localStorage.getItem('execution-os.demo.focus.v1') ?? '{}',
@@ -105,7 +174,8 @@ const planningHandlers = [
             JSON.stringify(
               slots().filter(
                 (s) =>
-                  protectedSlot(s) || s.workingUnitId !== unit.id ||
+                  protectedSlot(s) ||
+                  s.workingUnitId !== unit.id ||
                   Date.parse(s.day + 'T' + (s.clock ?? '23:59:59') + '+07:00') <
                     Date.now(),
               ),
@@ -256,9 +326,7 @@ handlers.push(
           ...u,
           goalId: m.goalId,
           taskTitle: t.title,
-          eligible: [m.status, t.status].every((s) =>
-            ['TODO', 'IN_PROGRESS'].includes(s),
-          ),
+          eligible: [m, t, u].every(canFocusWork),
         })),
       ),
     );

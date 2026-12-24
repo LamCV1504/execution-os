@@ -1,3 +1,9 @@
+import {
+  Checkbox,
+  Radio,
+  Form,
+  FormActions,
+} from '@execution-os/design-system';
 import { useState } from 'react';
 import { Alert, Button, Field, Input, Text } from '@execution-os/design-system';
 import { focusApi } from './services/apis/focus.api';
@@ -16,6 +22,7 @@ export function UnitChecklist({ unitId, selected, select, locked }: Props) {
   });
   const [write, { isLoading, isError: failed }] =
     focusApi.useWriteItemMutation();
+  const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState('');
   const [title, setTitle] = useState('');
   const disabled = locked || isLoading;
@@ -25,37 +32,53 @@ export function UnitChecklist({ unitId, selected, select, locked }: Props) {
   ) {
     const result = await write({ unitId, id, body });
     if (!result.data) return;
-    if (!id) select?.(result.data.data.id);
+    if (!id) {
+      select?.(result.data.data.id);
+      setAdding(false);
+    }
     if (!body && selected === id) select?.('');
     if (body?.title || edit === id) {
       setTitle('');
       setEdit('');
     }
   }
-  if (isError)
-    return (
-      <Alert variant="danger">
-        Could not load checklist.{' '}
-        <Button type="button" onClick={refetch}>
-          Retry
-        </Button>
-      </Alert>
-    );
-  if (!currentData) return <Text role="status">Loading checklist…</Text>;
   return (
-    <div className={styles.form}>
-      <Text>
-        {select
-          ? 'Choose a step to focus on, or add one below.'
-          : 'Check off finished steps. This does not complete the unit.'}
-      </Text>
-      {currentData.data.map((item) => (
+    <div className={select ? 'os-choice-list' : styles.form}>
+      {select ? (
+        <>
+          <strong>Focus on</strong>
+          <label className={styles.checkbox}>
+            <Radio
+              name="step"
+              checked={!selected}
+              disabled={disabled}
+              onChange={() => select('')}
+            />
+            Entire working unit
+          </label>
+        </>
+      ) : (
+        <Text>Check off finished steps. This does not complete the unit.</Text>
+      )}
+      {isError ? (
+        <Alert variant="danger">
+          Could not load checklist.{' '}
+          <Button type="button" onClick={refetch}>
+            Retry
+          </Button>
+        </Alert>
+      ) : (
+        !currentData && <Text role="status">Loading checklist…</Text>
+      )}
+      {currentData?.data.map((item) => (
         <div key={item.id} className={styles.actions}>
-          <label className={styles.checkbox} htmlFor={item.id}>
+          <label
+            className={styles.checkbox}
+            htmlFor={select ? 'focus-' + item.id : item.id}
+          >
             {select ? (
-              <input
-                id={item.id}
-                type="radio"
+              <Radio
+                id={'focus-' + item.id}
                 name="step"
                 value={item.id}
                 checked={selected === item.id}
@@ -63,12 +86,11 @@ export function UnitChecklist({ unitId, selected, select, locked }: Props) {
                 onChange={() => select(item.id)}
               />
             ) : (
-              <input
+              <Checkbox
                 id={item.id}
-                type="checkbox"
                 disabled={disabled}
                 checked={item.completed}
-                onChange={() =>
+                onCheckedChange={() =>
                   void update(item.id, { completed: !item.completed })
                 }
               />
@@ -105,45 +127,54 @@ export function UnitChecklist({ unitId, selected, select, locked }: Props) {
           )}
         </div>
       ))}
-      <form
-        className={styles.actions}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (title.trim() && !disabled)
-            void update(edit || undefined, { title: title.trim() });
-        }}
-      >
-        <Field label={edit ? 'Rename step' : 'New checklist step'}>
-          <Input
-            required
-            value={title}
-            disabled={disabled}
-            maxLength={200}
-            placeholder="e.g. Review mistakes"
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </Field>
-        <Button
-          disabled={!title.trim() || disabled}
-          size="sm"
-          variant="secondary"
+      {select && !adding ? (
+        <button
+          type="button"
+          className="os-add-step"
+          disabled={disabled}
+          onClick={() => setAdding(true)}
         >
-          {edit ? 'Save step' : 'Add step'}
-        </Button>
-        {edit && (
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setEdit('');
-              setTitle('');
-            }}
-          >
-            Cancel
-          </Button>
-        )}
-      </form>
+          ＋ Add checklist step
+        </button>
+      ) : (
+        <Form
+          className={styles.checklistForm}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (title.trim() && !disabled)
+              void update(edit || undefined, { title: title.trim() });
+          }}
+        >
+          <Field label={edit ? 'Rename step' : 'New checklist step'}>
+            <Input
+              required
+              value={title}
+              disabled={disabled}
+              maxLength={200}
+              placeholder="e.g. Review mistakes"
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </Field>
+          <FormActions>
+            <Button disabled={disabled} variant="secondary">
+              {edit ? 'Save step' : 'Add step'}
+            </Button>
+            {(edit || adding) && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setEdit('');
+                  setAdding(false);
+                  setTitle('');
+                }}
+              >
+                Cancel
+              </Button>
+            )}
+          </FormActions>
+        </Form>
+      )}
       {failed && (
         <Alert variant="danger">
           Could not update this step. Keep steps used in session history.

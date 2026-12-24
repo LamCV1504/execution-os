@@ -1,3 +1,4 @@
+import { canFocusGoal, canFocusWork } from '@execution-os/contracts';
 import { demoAllowsFocus } from '../cycles.mock';
 import { read } from './handlers';
 import type { ChecklistItem } from '@execution-os/contracts';
@@ -217,7 +218,6 @@ export const focusHandlers = [
       return conflict();
     if (
       !input.workingUnitId ||
-      !input.checklistItemId ||
       !Number.isInteger(input.plannedSeconds) ||
       input.plannedSeconds < 60 ||
       input.plannedSeconds > 14400
@@ -241,12 +241,16 @@ export const focusHandlers = [
         i.id === input.checklistItemId &&
         i.workingUnitId === input.workingUnitId,
     );
-    if (!entry || entry.goal?.id !== input.goalId || !item) return missing();
     if (
-      entry.goal?.status !== 'ACTIVE' ||
-      [entry.step, entry.task, entry.unit].some((x) =>
-        ['CANCELLED', 'COMPLETED', 'ON_HOLD'].includes(x.status),
-      ) ||
+      !entry ||
+      entry.goal?.id !== input.goalId ||
+      (input.checklistItemId !== undefined && !item)
+    )
+      return missing();
+    if (
+      !entry.goal ||
+      !canFocusGoal(entry.goal) ||
+      ![entry.step, entry.task, entry.unit].every(canFocusWork) ||
       !demoAllowsFocus(input.workingUnitId)
     )
       return conflict();
@@ -261,7 +265,7 @@ export const focusHandlers = [
     state.active = {
       ...input,
       task: entry.unit.title,
-      checklistTitle: item.title,
+      checklistTitle: item?.title ?? null,
       pauses: [],
       id: crypto.randomUUID(),
       startedAt: state.now,

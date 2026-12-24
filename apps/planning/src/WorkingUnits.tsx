@@ -1,3 +1,4 @@
+import { Form, FormActions } from '@execution-os/design-system';
 import { UnitChecklist } from './UnitChecklist';
 import { useState } from 'react';
 import {
@@ -8,6 +9,7 @@ import {
 import {
   Alert,
   Button,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -86,7 +88,10 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
       {error && !editor && warning}
       {units.map((u) => (
         <div key={u.id} className={styles.task}>
-          <strong>{u.title}</strong>
+          <strong>
+            {u.title}
+            {u.archivedAt && ' · Archived'}
+          </strong>
           {u.description && <Text>{u.description}</Text>}
           <Text size="sm" tone="secondary">
             {u.status.toLowerCase().replace('_', ' ')} · {u.estimatedSessions}{' '}
@@ -108,7 +113,12 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
               u.status !== 'COMPLETED' && (
                 <Button
                   size="sm"
-                  disabled={isLoading || !focus.start}
+                  disabled={
+                    isLoading ||
+                    !!u.archivedAt ||
+                    u.status === 'ON_HOLD' ||
+                    !focus.start
+                  }
                   onClick={() => focus.start?.(u)}
                 >
                   Focus
@@ -189,7 +199,7 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
                 ? 'Delete “' + current?.title + '”? This cannot be undone.'
                 : 'Schedule in your local time or leave the date blank.'}
             </DialogDescription>
-            <form
+            <Form
               className={styles.form}
               onSubmit={(event) => {
                 event.preventDefault();
@@ -197,6 +207,13 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
                 const data = new FormData(event.currentTarget);
                 const time = data.get('scheduledAt');
                 void save(current?.id, {
+                  ...(current
+                    ? {
+                        archivedAt: data.has('archive')
+                          ? (current.archivedAt ?? new Date().toISOString())
+                          : null,
+                      }
+                    : {}),
                   title: String(data.get('title')).trim(),
                   description: String(data.get('description')).trim(),
                   estimatedSessions: Number(data.get('estimate')),
@@ -242,6 +259,15 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
                       defaultValue={current?.estimatedSessions ?? 1}
                     />
                   </Field>
+                  {current && (
+                    <label>
+                      <Checkbox
+                        name="archive"
+                        defaultChecked={!!current.archivedAt}
+                      />{' '}
+                      Archived
+                    </label>
+                  )}
                   <Field label="Status">
                     <Select
                       name="status"
@@ -257,7 +283,7 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
                 </>
               )}
               {error && warning}
-              <div className={styles.actions}>
+              <FormActions>
                 <Button
                   type="button"
                   disabled={isLoading}
@@ -272,8 +298,8 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
                 >
                   {editor.remove ? 'Confirm deletion' : 'Save'}
                 </Button>
-              </div>
-            </form>
+              </FormActions>
+            </Form>
           </DialogContent>
         )}
       </Dialog>

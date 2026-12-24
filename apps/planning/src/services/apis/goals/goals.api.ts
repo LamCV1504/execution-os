@@ -9,6 +9,8 @@ export type Step = Milestone & {
   tasks?: (Task & { workingUnits?: WorkingUnit[] })[];
 };
 export type Draft = {
+  archivedAt?: string | null;
+  startDate?: string | null;
   weight?: number;
   area?: string;
   measure?: Goal['measure'];
@@ -43,6 +45,7 @@ export const goalsApi = baseApi
             description?: string;
             status?: WorkingUnit['status'];
             scheduledAt?: string | null;
+            archivedAt?: string | null;
             estimatedSessions?: number;
           };
         }

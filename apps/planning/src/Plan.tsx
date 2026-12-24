@@ -1,7 +1,13 @@
+import { Form, FormActions } from '@execution-os/design-system';
+import { focusApi } from './services/apis/focus.api';
 import { WorkingUnits, type UnitFocus } from './WorkingUnits';
 import { useState } from 'react';
 import {
   GoalStatus,
+  canFocusGoal,
+  canFocusWork,
+  cycleToday,
+  scheduleError,
   goalPercent,
   MilestoneStatus,
   type Goal,
@@ -13,6 +19,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Field,
   Heading,
   Input,
@@ -38,7 +45,7 @@ type Editor = {
 };
 function GoalFields({ goal }: { goal?: Goal }) {
   const m = goal?.measure;
-  const [mode, setMode] = useState(m?.mode ?? '');
+  const [mode, setMode] = useState(m?.mode ?? 'none');
   return (
     <>
       <Field label="Area">
@@ -50,16 +57,17 @@ function GoalFields({ goal }: { goal?: Goal }) {
         />
       </Field>
       <Field label="Measure progress">
-        <select
+        <Select
           name="mode"
           value={mode}
-          onChange={(e) => setMode(e.target.value as typeof mode)}
-        >
-          <option value="">Not set</option>
-          <option value="numeric">Numeric outcome</option>
-          <option value="weighted">Weighted sub-goals</option>
-          <option value="manual">Manual percentage</option>
-        </select>
+          onValueChange={(value) => setMode(value as typeof mode)}
+          options={[
+            { value: 'none', label: 'Not set' },
+            { value: 'numeric', label: 'Numeric outcome' },
+            { value: 'weighted', label: 'Weighted sub-goals' },
+            { value: 'manual', label: 'Manual percentage' },
+          ]}
+        />
       </Field>
       {mode === 'manual' && (
         <Field label="Progress (%)">
@@ -88,25 +96,73 @@ function GoalFields({ goal }: { goal?: Goal }) {
     </>
   );
 }
-type Props = {
-  focus: UnitFocus;
-  list: Goal[];
-  goal?: Goal;
-  select: (id: string) => void;
-  locked?: boolean;
-  loading: boolean;
-  failed: boolean;
-};
 const label = (value: string) => value.toLowerCase().replaceAll('_', ' ');
-export function Plan({
-  focus,
-  list,
-  goal,
-  select,
-  locked,
-  loading,
-  failed,
-}: Props) {
+function GoalStatusField({ goal }: { goal?: Goal }) {
+  const [status, setStatus] = useState<string>(
+    goal?.status ?? GoalStatus.ACTIVE,
+  );
+  return (
+    <>
+      <Field label="Status">
+        <Select
+          name="status"
+          value={status}
+          onValueChange={setStatus}
+          options={Object.values(GoalStatus).map((value) => ({
+            value,
+            label: label(value),
+          }))}
+        />
+      </Field>
+      {status === GoalStatus.SCHEDULED && (
+        <Field label="Start date">
+          <Input
+            type="date"
+            name="startDate"
+            required
+            defaultValue={goal?.startDate ?? ''}
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+export function Plan({ selected }: { selected?: string }) {
+  const {
+    data,
+    isLoading: loading,
+    isError: failed,
+  } = goalsApi.useListGoalsQuery();
+  const archive =
+    selected === 'archive' ||
+    !!data?.data.find((g) => g.id === selected)?.archivedAt;
+  const list = (data?.data ?? []).filter(
+    (g) => Boolean(g.archivedAt) === archive,
+  );
+  const goal = list.find((g) => g.id === selected) ?? list[0];
+  const select = (id: string) => {
+    location.hash = id ? '/goals/' + id : '/goals';
+  };
+  const snapshot = focusApi.useSnapshotQuery(undefined);
+  const active = snapshot.data?.active;
+  const locked = !!active && active.goalId === goal?.id;
+  const focus: UnitFocus = {
+    totals: snapshot.data?.unitTotals,
+    activeId: active?.workingUnitId,
+    start:
+      goal &&
+      canFocusGoal(goal) &&
+      snapshot.data &&
+      !active &&
+      !snapshot.isError
+        ? (unit) =>
+            window.dispatchEvent(
+              new CustomEvent('focus-unit', {
+                detail: { goalId: goal.id, id: unit.id, title: unit.title },
+              }),
+            )
+        : undefined,
+  };
   const [editor, open] = useState<Editor>();
   const [error, setError] = useState('');
   const [write, mutation] = goalsApi.useWriteMutation();
@@ -162,6 +218,13 @@ export function Plan({
     const body: Draft | undefined = editor.remove
       ? undefined
       : {
+          ...(item
+            ? {
+                archivedAt: form.has('archive')
+                  ? (item.archivedAt ?? new Date().toISOString())
+                  : null,
+              }
+            : {}),
           title,
           description: String(form.get('description')).trim(),
           status: form.get('status') as Draft['status'],
@@ -180,6 +243,9 @@ export function Plan({
                   weight: Number(form.get('weight')),
                 }
               : {
+                  startDate: form.has('startDate')
+                    ? String(form.get('startDate'))
+                    : ((item as Goal | undefined)?.startDate ?? null),
                   targetDate: deadline,
                   area: String(form.get('area')).trim(),
                   measure,
@@ -192,198 +258,257 @@ export function Plan({
         id: item?.id,
         body,
       }).unwrap();
-      if (!parent && !item) select(result.data.id);
+      if (!parent && !editor.remove) select(result.data.id);
       if (!parent && editor.remove) select('');
       close();
     } catch (e) {
       setError(
         (e as { status?: number }).status === 409
-          ? 'This goal has focus sessions. Archive it instead.'
+          ? editor.remove
+            ? 'This item has focus sessions. Archive it instead.'
+            : 'Finish the active session before changing this status.'
           : 'Could not save. Check your connection and retry.',
       );
     }
   }
   return (
-    <Card surface="frost">
-      <div className={styles.cardHeader}>
-        <Heading as="h2" size="md">
-          Goals
-        </Heading>
-        <Button disabled={locked} onClick={() => open({})}>
-          Add goal
+    <div className={styles.goalLayout}>
+      <Card surface="frost" className={styles.goalList}>
+        <div className={styles.cardHeader}>
+          <Heading as="h2" size="md">
+            Goals
+          </Heading>
+          <Button size="sm" onClick={() => open({})}>
+            Add goal
+          </Button>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => select(archive ? '' : 'archive')}
+        >
+          {archive ? 'Back to goals' : 'Archived goals'}
         </Button>
-      </div>
-      {loading ? (
-        <Text role="status">Loading goals…</Text>
-      ) : failed ? (
-        <Alert variant="warning">Could not refresh goals.</Alert>
-      ) : !goal ? (
-        <Text>Add your first goal to plan sub-goals.</Text>
-      ) : null}
-      {goal && (
-        <div className={styles.form}>
-          <Field label="Current goal">
-            <Select
-              disabled={locked}
-              value={goal.id}
-              onValueChange={select}
-              options={list.map((g) => ({
-                value: g.id,
-                label: g.title + ' · ' + label(g.status),
-              }))}
-            />
-          </Field>
-          <strong>{goal.title}</strong>
-          {goal.description && <Text>{goal.description}</Text>}
-          {goal.targetDate && (
-            <Text tone="secondary">
-              Target · {goal.targetDate.slice(0, 10)}
+        {loading ? (
+          <Text role="status">Loading goals…</Text>
+        ) : failed ? (
+          <Alert variant="warning">Could not refresh goals.</Alert>
+        ) : !goal ? (
+          <Text>
+            {archive
+              ? 'No archived goals.'
+              : 'Add your first goal to plan sub-goals.'}
+          </Text>
+        ) : null}
+        {list.map((g) => (
+          <a
+            key={g.id}
+            href={'#/goals/' + g.id}
+            aria-current={goal?.id === g.id ? 'page' : undefined}
+          >
+            <strong>{g.title}</strong>
+            <Text size="sm" tone="secondary">
+              {[g.area, label(g.status), g.targetDate?.slice(0, 10)]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
-          )}
-          <div className={styles.actions}>
-            <Button
-              variant="secondary"
-              disabled={locked}
-              onClick={() => open({ record: goal })}
-            >
-              Edit goal
-            </Button>
-            <Button
-              variant="danger"
-              disabled={locked}
-              onClick={() => open({ record: goal, remove: true })}
-            >
-              Delete goal
-            </Button>
-          </div>
-          <div className={styles.cardHeader}>
-            <Heading as="h3" size="md">
-              Sub-goals{' '}
-              {goal?.measure &&
-                ' · Goal progress: ' +
-                  (goalPercent(goal.measure, counted) === null
-                    ? '—'
-                    : goalPercent(goal.measure, counted) + '%')}
-            </Heading>
-            <Button size="sm" onClick={() => open({ parent: goal.id })}>
-              Add sub-goal
-            </Button>
-          </div>
-          {query.isError ? (
-            <Alert variant="warning">Could not load sub-goals.</Alert>
-          ) : !query.currentData ? (
-            <Text role="status">Loading plan…</Text>
-          ) : steps.length ? (
-            <>
-              <Text>
-                {done} / {counted.length} completed · cancelled sub-goals
-                excluded
+          </a>
+        ))}
+      </Card>
+      {goal && (
+        <div className={styles.goalDetail} key={goal.id}>
+          <Card surface="frost">
+            <div className={styles.cardHeader}>
+              <div>
+                <Text tone="secondary">
+                  {[
+                    goal.area,
+                    label(goal.status),
+                    goal.archivedAt ? 'Archived' : null,
+                    goal.status === 'SCHEDULED' ? goal.startDate : null,
+                    canFocusGoal(goal) &&
+                    goal.targetDate &&
+                    goal.targetDate.slice(0, 10) < cycleToday()
+                      ? 'Overdue'
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+                <Heading as="h2" size="lg">
+                  {goal.title}
+                </Heading>
+              </div>
+              <div className={styles.actions}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={locked}
+                  onClick={() => open({ record: goal })}
+                >
+                  Edit goal
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={locked}
+                  onClick={() => open({ record: goal, remove: true })}
+                >
+                  Delete goal
+                </Button>
+              </div>
+            </div>
+            {goal.description && <Text>{goal.description}</Text>}
+            {goal.targetDate && (
+              <Text tone="secondary">
+                Target · {goal.targetDate.slice(0, 10)}
               </Text>
-              <progress
-                aria-label="Sub-goal progress"
-                value={done}
-                max={counted.length || 1}
-                style={{ width: '100%' }}
-              />
-            </>
-          ) : (
-            <Text tone="secondary">No sub-goals yet.</Text>
-          )}
-          {steps.map((m) => (
-            <section key={m.id}>
-              <div data-fg="row" className={styles.milestone}>
-                <div>
-                  <strong>{m.title}</strong>
-                  {m.description && <p>{m.description}</p>}
-                  <br />
-                  <Text tone="secondary">
-                    {label(m.status)}{' '}
-                    {m.dueDate && ' · ' + m.dueDate.slice(0, 10)}
-                  </Text>
-                </div>
-                <div className={styles.actions}>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => open({ parent: goal.id, record: m })}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    onClick={() =>
-                      open({ parent: goal.id, record: m, remove: true })
-                    }
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </div>
-              <div className={styles.tasks}>
-                <div className={styles.cardHeader}>
-                  <Text size="sm">Tasks · {m.tasks?.length ?? 0}</Text>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => open({ parent: goal.id, mid: m.id })}
-                  >
-                    Add task
-                  </Button>
-                </div>
-                {m.tasks?.map((t) => (
-                  <div key={t.id} className={styles.task} data-fg="row">
-                    <strong>{t.title}</strong>
-                    {t.description && <Text>{t.description}</Text>}
-                    <Text size="sm" tone="secondary">
-                      {[
-                        label(t.status),
-                        label(t.priority) + ' priority',
-                        t.estimatedSessions
-                          ? t.estimatedSessions + ' focus sessions'
-                          : null,
-                        t.dueDate?.slice(0, 10),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+            )}
+            {goal.measure && (
+              <strong>
+                Goal progress:{' '}
+                {goalPercent(goal.measure, counted) === null
+                  ? '—'
+                  : goalPercent(goal.measure, counted) + '%'}
+              </strong>
+            )}
+          </Card>
+          <Card surface="frost">
+            <div className={styles.cardHeader}>
+              <Heading as="h3" size="md">
+                Sub-goals
+              </Heading>
+              <Button size="sm" onClick={() => open({ parent: goal.id })}>
+                Add sub-goal
+              </Button>
+            </div>
+            {query.isError ? (
+              <Alert variant="warning">Could not load sub-goals.</Alert>
+            ) : !query.currentData ? (
+              <Text role="status">Loading plan…</Text>
+            ) : steps.length ? (
+              <>
+                <Text>
+                  {done} / {counted.length} completed · cancelled sub-goals
+                  excluded
+                </Text>
+                <progress
+                  aria-label="Sub-goal progress"
+                  value={done}
+                  max={counted.length || 1}
+                  style={{ width: '100%' }}
+                />
+              </>
+            ) : (
+              <Text tone="secondary">No sub-goals yet.</Text>
+            )}
+            {steps.map((m) => (
+              <details key={m.id} open className={styles.branch}>
+                <summary>
+                  <strong>{m.title}</strong> · {label(m.status)}
+                  {m.archivedAt && ' · Archived'} · {m.tasks?.length ?? 0} tasks
+                </summary>
+                <div data-fg="row" className={styles.milestone}>
+                  <div>
+                    {m.description && <p>{m.description}</p>}
+                    <Text tone="secondary">
+                      {m.dueDate
+                        ? 'Due · ' + m.dueDate.slice(0, 10)
+                        : 'No due date'}
                     </Text>
-                    <div className={styles.actions}>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          open({ parent: goal.id, mid: m.id, record: t })
-                        }
-                      >
-                        Edit task
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() =>
-                          open({
-                            parent: goal.id,
-                            mid: m.id,
-                            record: t,
-                            remove: true,
-                          })
-                        }
-                      >
-                        Delete task
-                      </Button>
-                    </div>
-                    <WorkingUnits
-                      focus={focus}
-                      goalId={goal.id}
-                      mid={m.id}
-                      tid={t.id}
-                      units={t.workingUnits ?? []}
-                    />
                   </div>
-                ))}
-              </div>
-            </section>
-          ))}
+                  <div className={styles.actions}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => open({ parent: goal.id, record: m })}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() =>
+                        open({ parent: goal.id, record: m, remove: true })
+                      }
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+                <div className={styles.tasks}>
+                  <div className={styles.cardHeader}>
+                    <Text size="sm">Tasks · {m.tasks?.length ?? 0}</Text>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => open({ parent: goal.id, mid: m.id })}
+                    >
+                      Add task
+                    </Button>
+                  </div>
+                  {m.tasks?.map((t) => (
+                    <details key={t.id} className={styles.taskBranch} open>
+                      <summary>
+                        <strong>{t.title}</strong> · {label(t.status)}
+                        {t.archivedAt && ' · Archived'}
+                      </summary>
+                      <div className={styles.task}>
+                        {t.description && <Text>{t.description}</Text>}
+                        <Text size="sm" tone="secondary">
+                          {[
+                            label(t.priority) + ' priority',
+                            t.estimatedSessions
+                              ? t.estimatedSessions + ' focus sessions'
+                              : null,
+                            t.dueDate?.slice(0, 10),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Text>
+                        <div className={styles.actions}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() =>
+                              open({ parent: goal.id, mid: m.id, record: t })
+                            }
+                          >
+                            Edit task
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() =>
+                              open({
+                                parent: goal.id,
+                                mid: m.id,
+                                record: t,
+                                remove: true,
+                              })
+                            }
+                          >
+                            Delete task
+                          </Button>
+                        </div>
+                        <WorkingUnits
+                          focus={
+                            canFocusWork(m) && canFocusWork(t)
+                              ? focus
+                              : { ...focus, start: undefined }
+                          }
+                          goalId={goal.id}
+                          mid={m.id}
+                          tid={t.id}
+                          units={t.workingUnits ?? []}
+                        />
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </details>
+            ))}
+          </Card>
         </div>
       )}
       <Dialog
@@ -414,7 +539,8 @@ export function Plan({
                     ? 'Plan a sub-goal for this goal.'
                     : 'Set the outcome and optional target date.'}
             </DialogDescription>
-            <form
+            <Form
+              check={checkMeasure}
               className={styles.form}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -458,21 +584,28 @@ export function Plan({
                       defaultValue={date?.slice(0, 10)}
                     />
                   </Field>
-                  <Field label="Status">
-                    <Select
-                      name="status"
-                      defaultValue={
-                        item?.status ?? (parent ? 'TODO' : 'ACTIVE')
-                      }
-                      options={Object.values(
-                        mid
-                          ? TaskStatus
-                          : parent
-                            ? MilestoneStatus
-                            : GoalStatus,
-                      ).map((value) => ({ value, label: label(value) }))}
-                    />
-                  </Field>
+                  {parent ? (
+                    <Field label="Status">
+                      <Select
+                        name="status"
+                        defaultValue={item?.status ?? 'TODO'}
+                        options={Object.values(
+                          mid ? TaskStatus : MilestoneStatus,
+                        ).map((value) => ({ value, label: label(value) }))}
+                      />
+                    </Field>
+                  ) : (
+                    <GoalStatusField goal={item as Goal | undefined} />
+                  )}
+                  {item && (
+                    <label>
+                      <Checkbox
+                        name="archive"
+                        defaultChecked={!!item.archivedAt}
+                      />{' '}
+                      Archived
+                    </label>
+                  )}
                   {mid && (
                     <>
                       <Field label="Priority">
@@ -514,7 +647,7 @@ export function Plan({
                 </>
               )}
               {error && <Alert variant="danger">{error}</Alert>}
-              <div className={styles.actions}>
+              <FormActions>
                 <Button
                   type="button"
                   variant="secondary"
@@ -529,11 +662,29 @@ export function Plan({
                 >
                   {editor.remove ? 'Confirm deletion' : 'Save'}
                 </Button>
-              </div>
-            </form>
+              </FormActions>
+            </Form>
           </DialogContent>
         )}
       </Dialog>
-    </Card>
+    </div>
   );
+}
+
+function checkMeasure(input: HTMLInputElement, form: HTMLFormElement) {
+  if (input.name === 'startDate') {
+    const target = form.elements.namedItem('date');
+    return scheduleError(
+      'SCHEDULED',
+      input.value,
+      target instanceof HTMLInputElement ? target.value : null,
+    );
+  }
+  const base = form.elements.namedItem('baseline');
+  if (
+    input.name === 'target' &&
+    base instanceof HTMLInputElement &&
+    base.valueAsNumber === input.valueAsNumber
+  )
+    return 'Target must differ from the baseline.';
 }

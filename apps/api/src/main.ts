@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import migration from './assets/001.sql';
+import lifecycleMigration from './assets/003.sql';
 import focusMigration from './assets/002.sql';
 import { createClient } from '@supabase/supabase-js';
 import { Pool } from 'pg';
@@ -28,6 +29,7 @@ async function main() {
   const pool = new Pool({ connectionString: required('DATABASE_URL'), max: 5 });
   await pool.query(migration);
   await pool.query(focusMigration);
+  await pool.query(lifecycleMigration);
   const app = createApp(database(pool), { url, key }, async (token) => {
     const { data, error } = await auth.getUser(token);
     if (error || !data.user?.email_confirmed_at) return undefined;

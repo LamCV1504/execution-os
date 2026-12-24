@@ -69,3 +69,6 @@ export type {
 export { Text } from './components/Typography/Text';
 export { Icon } from './components/Icon';
 export type { IIconProps, IconName, IconVariant } from './components/Icon';
+
+export { Form, FormActions } from './components/Form';
+export { Radio } from './components/Radio';

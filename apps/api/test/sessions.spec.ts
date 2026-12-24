@@ -35,12 +35,32 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
           'utf8',
         ),
       );
+      await pool.query(
+        await readFile(
+          new URL('../src/assets/003.sql', import.meta.url),
+          'utf8',
+        ),
+      );
       await request(app).get(path).expect(401);
       const goal = await home
         .post('/api/goals')
         .send({ title: 'Learn' })
         .expect(200);
       const base = '/api/goals/' + goal.body.data.id;
+      await home.patch(base).send({ status: 'SCHEDULED' }).expect(400);
+      await home
+        .patch(base)
+        .send({ status: 'SCHEDULED', startDate: '2000-01-01' })
+        .expect(200);
+      const archived = (
+        await home
+          .patch(base)
+          .send({ archivedAt: new Date().toISOString() })
+          .expect(200)
+      ).body.data;
+      expect(archived.status).toBe('ACTIVE');
+      expect(archived.archivedAt).toBeTruthy();
+      await home.patch(base).send({ archivedAt: null }).expect(200);
       const plan = base + '/milestones';
       await stranger.delete(base).expect(404);
       await stranger.post(plan).send({ title: 'Forbidden' }).expect(404);
@@ -185,6 +205,11 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         .expect(404);
       const first = (await home.post(path).send(linked).expect(200)).body.data;
       expect(first.task).toBe('Study');
+      await home.patch(base).send({ status: 'ON_HOLD' }).expect(409);
+      await home
+        .patch(unitUrl)
+        .send({ archivedAt: new Date().toISOString() })
+        .expect(409);
       await pool.query(
         "UPDATE execution_os.focus_sessions SET resumed_at=now()-interval '10 seconds' WHERE id=$1",
         [first.id],
@@ -200,8 +225,17 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         .patch(path + '/' + first.id)
         .send({ action: 'complete', revision: 1 })
         .expect(200);
-      const second = (await office.post(path).send(linked).expect(200)).body
-        .data;
+      const second = (
+        await office
+          .post(path)
+          .send({
+            ...linked,
+            checklistItemId: undefined,
+          })
+          .expect(200)
+      ).body.data;
+      expect(second.checklistItemId).toBeNull();
+      expect(second.checklistTitle).toBeNull();
       await home
         .patch(path + '/' + second.id)
         .send({ action: 'cancel', revision: 0 })

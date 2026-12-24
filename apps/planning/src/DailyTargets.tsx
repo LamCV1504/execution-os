@@ -1,7 +1,18 @@
+import {
+  Checkbox,
+  Radio,
+  Form,
+  FormActions,
+} from '@execution-os/design-system';
 import { useState } from 'react';
 import {
   Button,
-  Card,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+  DialogClose,
   Field,
   Input,
   Alert,
@@ -33,13 +44,29 @@ export function DailyTargets({
   const [save, result] = agendaApi.useSaveTargetMutation();
   const rule = rules.find((r) => r.config.weekday === weekday)?.config;
   return (
-    <Card surface="frost">
-      <details>
-        <summary>Daily targets · {area || 'All areas'}</summary>
+    <Dialog
+      onOpenChange={(open) => {
+        if (open) {
+          choose(new Date(today).getUTCDay());
+          result.reset();
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="secondary">Daily targets</Button>
+      </DialogTrigger>
+      <DialogContent className={styles.targetDialog}>
+        <DialogTitle>Daily targets · {area || 'All areas'}</DialogTitle>
+        <DialogDescription>
+          Set recurring goals for each weekday. Focus sessions update your
+          progress automatically.
+        </DialogDescription>
         <div className={styles.actions}>
           {[1, 2, 3, 4, 5, 6, 0].map((i) => (
             <Button
               key={i}
+              aria-pressed={weekday === i}
+              disabled={result.isLoading}
               variant={weekday === i ? 'primary' : 'secondary'}
               onClick={() => {
                 choose(i);
@@ -50,7 +77,7 @@ export function DailyTargets({
             </Button>
           ))}
         </div>
-        <form
+        <Form
           key={weekday + JSON.stringify(rule)}
           className={styles.form}
           onChange={() => result.reset()}
@@ -76,8 +103,8 @@ export function DailyTargets({
             disable it. Choose one enabled metric for your target streak.
           </Text>
           <label>
-            <input type="checkbox" name="rest" defaultChecked={rule?.rest} />{' '}
-            Rest day · keep both streaks without increasing them
+            <Checkbox name="rest" defaultChecked={rule?.rest} /> Rest day · keep
+            both streaks without increasing them
           </label>
           <div className={styles.metrics}>
             {metrics.map((m, i) => (
@@ -92,8 +119,7 @@ export function DailyTargets({
                   />
                 </Field>
                 <label>
-                  <input
-                    type="radio"
+                  <Radio
                     name="primary"
                     value={i}
                     defaultChecked={(rule?.primary ?? 0) === i}
@@ -103,13 +129,20 @@ export function DailyTargets({
               </div>
             ))}
           </div>
-          <Button disabled={result.isLoading}>Save daily targets</Button>
-          {result.isSuccess && <Text>Daily targets saved</Text>}
+          {result.isSuccess && <Text role="status">Daily targets saved</Text>}
           {result.isError && (
             <Alert variant="danger">Could not save daily targets.</Alert>
           )}
-        </form>
-      </details>
-    </Card>
+          <FormActions>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary">
+                Done
+              </Button>
+            </DialogClose>
+            <Button disabled={result.isLoading}>Save daily targets</Button>
+          </FormActions>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,0 +1,58 @@
+.header,.rail,.tools,.brand,.sections,.rail a,.header button,.rail button,.sections a {
+ display:flex; align-items:center; gap:8px;
+}
+.header,.rail {
+ position:fixed; z-index:30;
+ a,button { color:inherit; font-weight:600; font-size:14px; text-decoration:none; border-radius:99px; cursor:pointer; }
+ button {border:0;background:transparent;justify-content:center;min-width:42px;min-height:42px;}
+ a:hover,button:hover{background-color:#ffffff1c;}
+ [aria-current]{background:var(--color-accent);color:var(--color-accent-foreground);}
+}
+.header {
+ inset:20px 20px auto;justify-content:space-between;
+ .brand{letter-spacing:.16em;font-size:16px;text-transform:uppercase;font-weight:800;gap:12px;}
+ b{display:grid;place-items:center;background:linear-gradient(145deg,#ffffff38,#ffffff05 60%,#0002),color-mix(in srgb,var(--color-accent) 28%,#07172b);border:1px solid #fff3;}
+ .brand b{height:40px;width:40px;border-radius:14px;font-size:20px;}
+ .profile,.date{padding:5px 12px;border:1px solid #fff4;background:#ffffff0d;backdrop-filter:blur(20px);}
+ .profile{padding-left:5px;}
+ .profile span{max-width:120px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;}
+ .profile b{width:32px;height:32px;border-radius:50%;}
+}
+.sections[data-fg]{padding:4px;border-radius:99px;gap:2px;}
+.sections a{padding:8px 15px;}
+.rail[data-fg] {
+ left:20px;top:50%;transform:translateY(-50%);flex-direction:column;align-items:stretch;
+ padding:6px;width:62px;border-radius:28px;gap:4px;border:1px solid #ffffff1c;
+ a{height:44px;justify-content:center;}
+ span{display:none;}
+ &[data-expanded=true]{width:198px;
+ button{align-self:flex-end;}
+ span{display:inline;}
+ a{justify-content:flex-start;padding-inline:16px;gap:14px;}
+ }
+}
+.account{display:grid;gap:12px;overflow-wrap:anywhere;}
+.rail[data-private=true] ~ * {visibility:hidden;}
+@media(max-width:1000px){
+ .header .brand span,.tools button span{display:none;}
+}
+@media(max-width:760px){
+ .header{inset:10px 12px auto;gap:4px;}
+ .tools{gap:1px;}
+ .header .profile,.header .date{border:none;background:none;padding:0;}
+ .profile svg{display:none;}
+ .sections{position:absolute;top:54px;left:50%;transform:translateX(-50%);white-space:nowrap;}
+ .rail[data-fg],.rail[data-fg][data-expanded=true]{
+ left:50%;top:auto;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);
+ width:min(420px,94vw);flex-direction:row;
+ button{display:none;}
+ a{flex:1;flex-direction:column;gap:2px;justify-content:center;padding:0;font-size:11px;}
+ span{display:inline;}
+ }
+}
+.header .bell{position:relative;padding:0;
+ b{position:absolute;right:0;top:0;background:var(--color-accent);color:var(--os-ink);border-radius:50%;min-width:18px;font-size:11px;}
+}
+.rail[data-fg] a[aria-current],.sections a[aria-current]{color:var(--os-ink);}
+.account a{color:inherit;}
+@media(max-width:360px){.tools button{min-width:38px;}}

@@ -1,6 +1,7 @@
 import { Label } from '@radix-ui/react-label';
 import * as React from 'react';
 
+import { FormErrors } from '../Form';
 import styles from './Field.module.scss';
 
 export interface FieldProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -33,6 +34,8 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(
         : null;
     const resolvedControlId =
       controlId ?? control?.props.id ?? name ?? generatedId;
+    const errors = React.useContext(FormErrors);
+    error ??= errors[resolvedControlId];
     const descriptionId = description
       ? generatedId + '-description'
       : undefined;

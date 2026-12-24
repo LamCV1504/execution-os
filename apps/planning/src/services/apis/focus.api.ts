@@ -43,7 +43,7 @@ export const focusApi = baseApi
         unknown,
         Pick<FocusSession, 'goalId' | 'task' | 'plannedSeconds' | 'mode'> & {
           workingUnitId: string;
-          checklistItemId: string;
+          checklistItemId?: string;
           scheduleId?: string;
         }
       >({

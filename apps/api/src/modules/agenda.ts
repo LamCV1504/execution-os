@@ -28,7 +28,7 @@ export function agenda(db: Database): Router {
       const units = await db.execute(sql`
       SELECT u.id,u.goal_id AS "goalId",u.title,u.status,u.scheduled_at AS "scheduledAt",
         u.completed_at AS "completedAt",t.title AS "taskTitle",
-        (t.status IN ('TODO','IN_PROGRESS') AND m.status IN ('TODO','IN_PROGRESS')) AS eligible
+        (u.archived_at IS NULL AND t.archived_at IS NULL AND m.archived_at IS NULL AND u.status IN ('TODO','IN_PROGRESS') AND t.status IN ('TODO','IN_PROGRESS') AND m.status IN ('TODO','IN_PROGRESS')) AS eligible
       FROM execution_os.working_units u
       JOIN execution_os.tasks t ON t.id=u.task_id AND t.owner=u.owner
       JOIN execution_os.milestones m ON m.id=u.milestone_id AND m.owner=u.owner

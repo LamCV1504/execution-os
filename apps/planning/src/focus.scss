@@ -1,0 +1,105 @@
+// Keep the shared wallpaper visible under the portalled Radix dialog.
+body:has(.os-focus) {
+ overflow:hidden;
+ &::before, main > :not(.os-wall), > [data-state=open]:has(+ .os-focus) {visibility:hidden;}
+}
+html.os-glass .os-focus[data-fg=dialog] {
+ inset:0;
+ transform:none;
+ animation:none;
+ width:100%;
+ height:100dvh;
+ max-height:none;
+ border:0;
+ border-radius:0;
+ box-shadow:none;
+ background:none;
+ backdrop-filter:none;
+ outline:none;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ gap:12px;
+ padding:clamp(60px,9vh,100px) 12px 24px;
+ text-align:center;
+ color:white;
+ text-shadow:0 2px 16px #0007;
+ > button:last-child {display:none;}
+ .os-focus-tools,.os-focus-actions {
+  display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+  transition:opacity .3s;
+  button:not([data-kind=primary]){background:#ffffff12;backdrop-filter:blur(16px);border:1px solid #ffffff42;}
+ }
+ .os-focus-tools{position:absolute;inset:16px 20px auto;justify-content:space-between;}
+ .os-focus-actions{margin-bottom:auto;flex-direction:column-reverse;>div{justify-content:center;}}
+ &[data-idle=true] :is(.os-focus-tools,.os-focus-actions):not(:has(:focus-visible)){opacity:0;pointer-events:none;}
+ .os-focus-pane[data-fg] {
+  --fg-clear:rgb(255 255 255 / 3%);
+  display:flex;
+  flex:none;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  margin:auto 0 8px;
+  width:min(610px,94vw,max(310px,65dvh));
+  padding:clamp(16px,3vmin,30px);
+  border:1px solid #ffffff24;
+  border-radius:36px;
+  box-shadow:inset 1px 1px 1px #ffffff59,inset -1px -1px 1px #ffffff12,0 20px 54px #0004;
+  @media(prefers-reduced-transparency:reduce){backdrop-filter:none!important;}
+ }
+ .os-dial {
+  position:relative;flex:none;
+  width:min(100%,max(220px,52dvh));
+  aspect-ratio:1;
+  container-type:inline-size;
+  border-radius:50%;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+
+  svg{position:absolute;inset:0;width:100%;pointer-events:none;}
+  path{vector-effect:non-scaling-stroke;}
+  circle{transform-origin:50% 50%;transform-box:view-box;}
+  @media(prefers-reduced-motion:no-preference){
+   path{transition:stroke-dashoffset .85s linear;}
+   circle{transition:transform .85s linear;}
+  }
+  strong{font-weight:250;letter-spacing:-.06em;line-height:1.12;font-variant-numeric:tabular-nums;}
+  h2{padding:0;font-size:8cqi;font-weight:400;}
+ }
+ .os-focus-task{margin:-4dvh 0 0;position:relative;max-width:100%;overflow-wrap:anywhere;font-size:16px;strong{display:block;color:white;font-size:22px;font-weight:500;}}
+ .os-dots{display:flex;gap:10px;margin:4px 0;i{border-radius:50%;border:1px solid #fff9;width:9px;height:9px;}[data-done=true]{background:var(--color-accent);}}
+ &[data-style=Digital] .os-dial strong{font-family:monospace;font-weight:500;}
+ &[data-zen=true] .os-dial svg{display:none;}
+ @media(max-height:600px){.os-focus-task{margin-top:0;}}
+}
+
+.os-start[data-fg] {
+ width:min(480px,calc(100vw - 24px));
+ overflow-wrap:anywhere;
+ fieldset {margin:0;padding:0;border:0;min-width:0;}
+ legend,.os-choice-list > strong {font-size:14px;font-weight:600;padding:0;margin-bottom:8px;}
+ small {display:block;margin-top:8px;color:var(--color-text-secondary);}
+ .os-choice-list {display:grid;margin-top:20px;gap:4px;}
+ .os-choice-list > div:has(input[type=radio]) {display:block;}
+ .os-choice-list label:has(input[type=radio]) {
+   width:100%;padding:10px;border:1px solid transparent;border-radius:12px;
+   &:hover{background:#ffffff0a;}
+   &:has(:checked){border-color:var(--color-border);background:var(--fg-hover);}
+   
+ }
+ .os-add-step {justify-self:start;color:var(--color-text-secondary);border:none;background:none;padding:8px;cursor:pointer;}
+ .os-add-step:hover {color:white;}
+ .os-choice-list form {align-items:flex-end;}
+ .os-choice-list form > :first-child{flex:1 1 150px;min-width:0;}
+ .os-modes {display:grid;gap:5px;font-size:14px;}
+ .os-modes {grid-template-columns:repeat(3,1fr);border-radius:24px;padding:4px;background:#ffffff0a;border:1px solid var(--color-border);}
+ .os-modes label {
+   position:relative;display:grid;place-items:center;min-height:var(--control-height);border-radius:22px;
+   cursor:pointer;color:inherit;border:0;background:none;
+   &:hover{background:#ffffff12;}
+   &:has(:checked),&[aria-pressed=true]{background:var(--color-accent);color:var(--color-accent-foreground);}
+   &:has(:focus-visible){outline:2px solid currentColor;}
+ }
+ .os-modes input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;}
+ @media(max-width:420px){padding:16px;.os-modes{font-size:12px;}}
+}

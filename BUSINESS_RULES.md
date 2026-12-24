@@ -2,6 +2,13 @@
 
 Đã chốt ngày 19/12/2026. Đây là quy tắc sản phẩm, không phải báo cáo triển khai. Xem [checklist](./FEATURE_CHECKLIST.md) để biết phần còn thiếu.
 
+## Goals — quyết định ngày 24/12/2026
+
+- Giữ một cây Goal → Sub-goal → Task → Working Unit. Chỉ Working Unit được bắt đầu Focus. Checklist Step và lịch là tùy chọn. Cycle và Weekly Plan tham chiếu công việc trong cây.
+- Tách trạng thái nghiệp vụ và thời điểm lưu trữ. Khôi phục phải giữ trạng thái trước khi lưu trữ. Khi đạt Goal sớm, cho phép giữ hoặc hủy phần việc chưa xong sau khi xác nhận. Không đánh dấu hoàn thành thay người dùng.
+- Hiển thị riêng kết quả Goal, số Sub-goal hoàn thành, tỷ lệ Working Unit hoàn thành và nỗ lực thực tế so với dự kiến. Chỉ dùng trọng số Sub-goal để tính kết quả khi người dùng chọn Weighted sub-goals. Nếu chưa đặt cách đo hoặc chưa có mẫu số hợp lệ, hiển thị “—”.
+- Dùng chung quy tắc chuyển trạng thái và tính tiến độ cho API và demo. Xem các quy tắc 1B–24B bên dưới, [bố cục Goals](./MFE_SCREENS.md#goals-overview--lựa-chọn-đã-chốt) và [thứ tự triển khai](./FEATURE_CHECKLIST.md#goals--thứ-tự-triển-khai-đã-chốt).
+
 ## Đơn vị thực thi
 
 Goal → Sub-goal → Task → **Working Unit** → Focus Session.
@@ -26,7 +33,7 @@ Goal → Sub-goal → Task → **Working Unit** → Focus Session.
 
 | Mã | Quy tắc |
 | --- | --- |
-| 1B | Có thể lập WU chưa có checklist. Theo 42B, trước mỗi phiên Focus phải chọn một mục thuộc checklist của WU, kể cả khi chuyển việc. Nếu chưa có mục, cho thêm và chọn ngay. Checklist không phải cấp công việc mới. |
+| 1B | Có thể lập WU chưa có checklist. Khi bắt đầu Focus, mặc định chọn toàn bộ WU. Có thể chọn một mục checklist thuộc WU đó. Nếu chưa có mục, cho thêm và chọn ngay. Checklist không phải cấp công việc mới. |
 | 2B | Sau mỗi phiên có thể ghi chú kết quả. Bỏ qua ghi chú không làm mất phiên hoặc thời gian. |
 | 3A | Muốn Focus tiếp trên Working Unit đã hoàn thành, người dùng phải chọn Reopen trước. Giữ nguyên lịch sử và thời gian đã tích lũy. |
 | 4B | Một Working Unit có thể có nhiều lịch thực hiện. Mỗi lịch không tạo bản sao công việc hay tự ghi thời gian. Lịch lặp là tùy chọn theo Nhóm 4, câu 17C. |
@@ -142,7 +149,7 @@ Lịch là dự kiến, không khóa giờ thực hiện, không tự bật/dừ
 | 6A | Goal, Sub-goal, Task và WU có ngày bắt đầu và hạn hoàn thành. Chỉ WU có lịch thực hiện, có thể có nhiều buổi. |
 | 7B | Mỗi buổi cần ngày, giờ là tùy chọn. |
 | 8C | Mỗi buổi hỗ trợ ghi chú và số phiên dự kiến riêng. |
-| 9B | Phiên mới bắt buộc có workingUnitId và checklistItemId thuộc đúng WU (42B). scheduleId không bắt buộc; nếu có phải thuộc chính WU đó. Một lịch có thể gắn nhiều phiên. |
+| 9B | Phiên mới bắt buộc có workingUnitId; checklistItemId là tùy chọn và phải thuộc đúng WU nếu được gửi. scheduleId không bắt buộc; nếu có phải thuộc chính WU đó. Một lịch có thể gắn nhiều phiên. |
 | 10C | Người dùng xác nhận hoàn thành buổi. Đủ số phiên chỉ là căn cứ đề xuất, không tự hoàn thành buổi hay WU. |
 | 11C | Trạng thái lịch: Scheduled, In Progress, Completed, Missed, Skipped, Rescheduled và Cancelled. |
 | 12B | Qua ngày mà chưa thực hiện: giữ lịch cũ, đánh dấu Missed và đưa vào nhóm cần xử lý, không tự dời lịch. |
@@ -236,7 +243,7 @@ Mã dưới đây theo vòng thiết kế màn hình 1–80, khác mã trong t�
 | 12–20 Goal Detail | Dùng Modal, không Drawer; Sub-goal thay Milestone. Tree/Table, tạo nhanh, kéo thả, paste, dependency và thao tác hàng loạt còn là đề xuất. |
 | 21–28 Cycle và Task | Hết WU chỉ gợi ý đóng Task. Home tách tỷ lệ thực thi WU khỏi Outcome. Chưa chốt cách hiển thị Goal không có Outcome. |
 | 29–39 Weekly Plan | Commit không khóa lịch. Làm ngoài lịch không ghi đè cam kết. Không cộng Scheduled thêm lần nữa vào Planned. |
-| 40–49 WU | 42B ưu tiên hơn Focus một chạm. 45B áp dụng từng lần Pause thủ công. Quick Create phải tạo WU và chọn mục checklist trước Start; không tự sinh WU. Template, Notes và Next Action chưa chốt chi tiết. |
+| 40–49 WU | 42B cho phép Focus toàn bộ WU hoặc một mục checklist. 45B áp dụng từng lần Pause thủ công. Quick Create phải tạo WU trước Start; không tự sinh WU. Template, Notes và Next Action chưa chốt chi tiết. |
 | 50–60 Cycles | Review & Close bắt buộc thay 57C/60C ban đầu. Chưa chốt cách xử lý phiên đang mở lúc đóng kỳ. |
 | 61–70 Insights | 65C phải thu lý do trước khi chuyển tự động. 66C cần xác định mẫu số cho việc phát sinh, việc thiếu ước lượng và việc chuyển qua nhiều kỳ. |
 | 71–80 Settings | Múi giờ theo tài khoản; thiết bị chỉ ghi đè trải nghiệm. Cần thống nhất xung đột khi nhập JSON và khi đăng xuất giữa phiên. |
@@ -244,7 +251,7 @@ Mã dưới đây theo vòng thiết kế màn hình 1–80, khác mã trong t�
 ## Quyết định sau rà soát (81–90, thay các câu hỏi mở tương ứng)
 
 - 81C–82C: Goal chọn Outcome số (mức thay đổi so với khoảng cách từ ban đầu đến đích), phần trăm thủ công hoặc tổng trọng số Sub-goal đã xong / tổng trọng số không hủy. Không có mẫu số hiện “—”. Tách riêng thực thi WU.
-- 83B: Cho thêm và chọn bước ngay trong modal Start Focus. Không bỏ qua checklist.
+- 83B: Cho thêm và chọn bước ngay trong modal Start Focus. Có thể bắt đầu với toàn bộ WU.
 - 84C: Hết Cycle không ngắt timer. Phải kết thúc hoặc hủy phiên đang chạy hoặc tạm dừng trước Review & Close.
 - 85B–86B: Tách cam kết gốc và phát sinh; mỗi nhóm tính tỷ lệ WU chuyển tiếp và tỷ lệ phút ước lượng còn lại so với quỹ ước lượng nhóm. Không có Estimate chỉ tính số lượng. Không cộng trùng WU trong cùng kỳ.
 - 87C–88B: Đăng xuất không dừng Focus. Cùng tài khoản được điều khiển trên nhiều thiết bị, một phiên duy nhất, máy chủ từ chối revision cũ.
@@ -260,3 +267,10 @@ Mã dưới đây theo vòng thiết kế màn hình 1–80, khác mã trong t�
 - Focus thực tế tính từ lúc kích hoạt đến hết ngày cuối theo giờ Việt Nam, loại Pause. Khi đóng sớm, giữ số liệu đã ghi nhận tại thời điểm đóng.
 - Review & Close yêu cầu lý do cho từng WU dở; Sub-goal còn mở không có WU dở cần lý do riêng. Giữ ID, số lần chuyển và kỳ nguồn. Việc chuyển tiếp không tự lấy ngân sách hoặc thời gian thực thi của kỳ trước.
 
+
+### Quy ước triển khai trạng thái Goal — 24/12/2026
+
+- Goal mới mặc định ACTIVE. SCHEDULED cần ngày bắt đầu và nếu có hạn thì hạn không được trước ngày bắt đầu. Khi đọc hoặc lưu Goal, hệ thống kích hoạt lịch đã đến hạn theo Asia/Ho_Chi_Minh, cùng múi giờ với lịch tuần hiện tại. DRAFT và bản ghi đang lưu trữ không tự kích hoạt.
+- Lưu trữ ghi archivedAt riêng trên từng cấp. Khôi phục xóa archivedAt và giữ trạng thái nghiệp vụ. Riêng Goal SCHEDULED đã đến ngày bắt đầu được kích hoạt khi khôi phục.
+- Bản ghi cũ chỉ có trạng thái ARCHIVED được chuyển sang ON_HOLD, lấy updatedAt làm mốc lưu trữ gần đúng. Người dùng cần chủ động kích hoạt lại sau khi khôi phục.
+- Chặn bắt đầu Focus nếu bất kỳ cấp nào đang lưu trữ hoặc tạm dừng. Khi phiên đang chạy hoặc tạm dừng, phải kết thúc phiên trước khi lưu trữ hay chuyển nhánh đó sang trạng thái không cho phép Focus.

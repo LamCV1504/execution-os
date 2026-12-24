@@ -1,3 +1,4 @@
+import { Form, FormActions } from '@execution-os/design-system';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   createClient,
@@ -15,6 +16,7 @@ import {
   Text,
 } from '@execution-os/design-system';
 import { store } from './store/store';
+import { AppearanceProvider } from './appearance/Appearance';
 import { Dashboard } from './Dashboard';
 import styles from './App.module.scss';
 
@@ -83,25 +85,11 @@ export function Workspace() {
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
+      {!session && (
         <Heading as="h1" size="xl">
           Execution OS
         </Heading>
-        {session && (
-          <div className={styles.actions}>
-            <Text>{session.user.email}</Text>
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                const result = await auth?.signOut({ scope: 'local' });
-                setError(result?.error ? 'Could not sign out. Retry.' : '');
-              }}
-            >
-              Sign out
-            </Button>
-          </div>
-        )}
-      </header>
+      )}
       {error && <Alert variant="danger">{error}</Alert>}
       {session === undefined && !error && (
         <Text role="status">Connecting…</Text>
@@ -112,7 +100,7 @@ export function Workspace() {
             <Heading as="h2" size="md">
               Sign in to your workspace
             </Heading>
-            <form className={styles.form} onSubmit={login}>
+            <Form className={styles.form} onSubmit={login}>
               <Field label="Email">
                 <Input
                   name="email"
@@ -129,14 +117,26 @@ export function Workspace() {
                   required
                 />
               </Field>
-              <Button disabled={busy}>
-                {busy ? 'Signing in…' : 'Sign in'}
-              </Button>
-            </form>
+              <FormActions>
+                <Button disabled={busy}>
+                  {busy ? 'Signing in…' : 'Sign in'}
+                </Button>
+              </FormActions>
+            </Form>
           </Card>
         </section>
       )}
-      {session && <Dashboard key={session.user.id} />}
+      {session && (
+        <AppearanceProvider key={session.user.id} scope={session.user.id}>
+          <Dashboard
+            email={session.user.email}
+            signOut={async () => {
+              const result = await auth?.signOut({ scope: 'local' });
+              setError(result?.error ? 'Could not sign out. Retry.' : '');
+            }}
+          />
+        </AppearanceProvider>
+      )}
     </main>
   );
 }

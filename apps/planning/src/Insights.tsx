@@ -1,3 +1,4 @@
+import { Form, FormActions } from '@execution-os/design-system';
 import { useState } from 'react';
 import type { FocusSession } from '@execution-os/contracts';
 import {
@@ -25,7 +26,7 @@ type Span = { start: string; end: string };
 function HistoryEdit({ session: s }: { session: FocusSession }) {
   const [edit, result] = agendaApi.useEditHistoryMutation();
   return (
-    <form
+    <Form
       className={styles.actions}
       onSubmit={(e) => {
         e.preventDefault();
@@ -45,27 +46,29 @@ function HistoryEdit({ session: s }: { session: FocusSession }) {
           onChange={() => result.reset()}
         />
       </Field>
-      <Button disabled={result.isLoading}>Save note</Button>
-      {s.status === 'COMPLETED' && (
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={result.isLoading}
-          onClick={() => {
-            if (
-              confirm(
-                'Exclude this session from statistics permanently? The original time and working unit will remain in history.',
-              )
-            )
-              void edit({ id: s.id, body: { invalidate: true } });
-          }}
-        >
-          Invalidate
-        </Button>
-      )}
       {result.isError && <Text>Could not update session.</Text>}
       {result.isSuccess && <Text>Saved</Text>}
-    </form>
+      <FormActions>
+        <Button disabled={result.isLoading}>Save note</Button>
+        {s.status === 'COMPLETED' && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={result.isLoading}
+            onClick={() => {
+              if (
+                confirm(
+                  'Exclude this session from statistics permanently? The original time and working unit will remain in history.',
+                )
+              )
+                void edit({ id: s.id, body: { invalidate: true } });
+            }}
+          >
+            Invalidate
+          </Button>
+        )}
+      </FormActions>
+    </Form>
   );
 }
 function pauseMs(s: FocusSession) {

@@ -10,12 +10,12 @@ const app = createApp({} as Database, { url: '', key: '' }, async () =>
 const agent = request.agent(app).set('Authorization', 'Bearer test');
 const path = '/api/focus-sessions';
 
-test('rejects free focus and missing checklist before querying the database', async () => {
+test('rejects free focus and malformed checklist IDs before querying the database', async () => {
   const free = { goalId: randomUUID(), task: 'Read', plannedSeconds: 60 };
   await agent.post(path).send(free).expect(400);
   await agent
     .post(path)
-    .send({ ...free, workingUnitId: randomUUID() })
+    .send({ ...free, workingUnitId: randomUUID(), checklistItemId: 'invalid' })
     .expect(400);
 });
 

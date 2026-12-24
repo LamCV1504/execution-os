@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
   boolean,
+  date,
   jsonb,
   integer,
   pgSchema,
@@ -14,6 +15,8 @@ import type { FocusSession, GoalStatus } from '@execution-os/contracts';
 const schema = pgSchema('execution_os');
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 export const goals = schema.table('goals', {
+  archivedAt: instant('archived_at'),
+  startDate: date('start_date'),
   area: text(),
   measure: jsonb().$type<import('@execution-os/contracts').GoalMeasure>(),
   id: uuid().defaultRandom().primaryKey(),
@@ -71,6 +74,7 @@ export function database(pool: Pool) {
 }
 export type Database = NodePgDatabase;
 export const milestones = schema.table('milestones', {
+  archivedAt: instant('archived_at'),
   weight: integer().notNull().default(1),
   id: uuid().defaultRandom().primaryKey(),
   owner: uuid().notNull(),
@@ -84,6 +88,7 @@ export const milestones = schema.table('milestones', {
   updatedAt: instant('updated_at').notNull().defaultNow(),
 });
 export const tasks = schema.table('tasks', {
+  archivedAt: instant('archived_at'),
   id: uuid().defaultRandom().primaryKey(),
   owner: uuid().notNull(),
   goalId: uuid('goal_id').notNull(),
@@ -98,6 +103,7 @@ export const tasks = schema.table('tasks', {
   updatedAt: instant('updated_at').notNull().defaultNow(),
 });
 export const units = schema.table('working_units', {
+  archivedAt: instant('archived_at'),
   id: uuid().defaultRandom().primaryKey(),
   owner: uuid().notNull(),
   goalId: uuid('goal_id').notNull(),

@@ -1,6 +1,6 @@
+import { Radio, Form, FormActions } from '@execution-os/design-system';
 import { UnitChecklist } from './UnitChecklist';
-import { Plan } from './Plan';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Dialog,
@@ -9,8 +9,6 @@ import {
   DialogDescription,
   Button,
   Field,
-  Card,
-  Heading,
   Input,
   Text,
 } from '@execution-os/design-system';
@@ -21,13 +19,14 @@ import {
 } from '@execution-os/contracts';
 import { goalsApi } from './services/apis/goals/goals.api';
 import { focusApi } from './services/apis/focus.api';
+import { FocusMode } from './FocusMode';
 import styles from './App.module.scss';
 
 function clock(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 
-export function FocusPanel({ children }: { children?: ReactNode }) {
+export function FocusPanel() {
   const [step, selectStep] = useState('');
   const [pause, setPause] = useState<{
     id: string;
@@ -50,15 +49,11 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
   });
   const [start] = focusApi.useStartMutation();
   const [change] = focusApi.useChangeMutation();
-  const [selected, setSelected] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tick, setTick] = useState(Date.now);
-  const list = goals.data?.data ?? [];
   const state = snapshot.data;
   const active = state?.active;
-  const goal =
-    list.find((item) => item.id === (active?.goalId ?? selected)) ?? list[0];
   const now = state
     ? Date.parse(state.now) + Math.max(0, tick - state.received)
     : tick;
@@ -122,7 +117,7 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
     const previous = document.title;
     document.title =
       clock(remaining) +
-      (active.status === 'PAUSED' ? ' ? Paused' : ' ? Focus');
+      (active.status === 'PAUSED' ? ' · Paused' : ' · Focus');
     return () => {
       document.title = previous;
     };
@@ -164,8 +159,15 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
       selectStep('');
       choose(unit);
     }
+    const show = () => {
+      if (active) setExpanded(true);
+    };
+    window.addEventListener('show-focus', show);
     window.addEventListener('focus-unit', open);
-    return () => window.removeEventListener('focus-unit', open);
+    return () => {
+      window.removeEventListener('focus-unit', open);
+      window.removeEventListener('show-focus', show);
+    };
   }, [active]);
   async function save(operation: () => Promise<unknown>) {
     if (busy) return;
@@ -201,26 +203,7 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
   }
 
   const controls = active && (
-    <div className={styles.form}>
-      <Text>
-        {active.task}
-        {active.checklistTitle && ' / ' + active.checklistTitle} ·{' '}
-        {active.status === 'PAUSED' ? 'Paused' : 'In progress'}
-      </Text>
-      {active.status === 'PAUSED' && (
-        <Text>{active.pauses?.at(-1)?.reason}</Text>
-      )}
-      <strong className={styles.clock} role="timer">
-        {clock(remaining)}
-      </strong>
-      {!stopwatch && (
-        <progress
-          aria-label="Session progress"
-          max={active.plannedSeconds}
-          value={active.plannedSeconds - remaining}
-          style={{ width: '100%' }}
-        />
-      )}
+    <>
       {!stopwatch && active.status === 'RUNNING' && (
         <div className={styles.actions}>
           {([5, 10, 15] as const).map((minutes) => (
@@ -278,7 +261,7 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
           Cancel
         </Button>
       </div>
-    </div>
+    </>
   );
   return (
     <>
@@ -289,7 +272,7 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
             if (!open && !busy) closeReview();
           }}
         >
-          <DialogContent>
+          <DialogContent className={styles.review}>
             <DialogTitle>
               {restLeft
                 ? 'Break'
@@ -300,7 +283,8 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
                     : 'Session saved'}
             </DialogTitle>
             <DialogDescription>
-              {last.task} ? {last.checklistTitle} ?{' '}
+              {last.task}
+              {last.checklistTitle && ' · ' + last.checklistTitle} ·{' '}
               {clock(Math.floor(last.elapsedMs / 1000))} focused
             </DialogDescription>
             {error && <Alert variant="danger">{error}</Alert>}
@@ -338,9 +322,14 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
                 )}
                 {parent?.unit &&
                   !['COMPLETED', 'CANCELLED'].includes(parent.unit.status) && (
-                    <>
-                      <UnitChecklist unitId={parent.unit.id} locked={busy} />
-                      <div className={styles.actions}>
+                    <UnitChecklist unitId={parent.unit.id} locked={busy} />
+                  )}
+                <footer className={styles.reviewActions}>
+                  {parent?.unit &&
+                    !['COMPLETED', 'CANCELLED'].includes(
+                      parent.unit.status,
+                    ) && (
+                      <>
                         <Button
                           disabled={busy}
                           onClick={() => {
@@ -377,33 +366,38 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
                         >
                           Complete unit
                         </Button>
-                      </div>
-                    </>
-                  )}
-                <Button
-                  disabled={busy}
-                  variant="secondary"
-                  onClick={closeReview}
-                >
-                  Done for now
-                </Button>
+                      </>
+                    )}
+                  <Button
+                    disabled={busy}
+                    variant="secondary"
+                    onClick={closeReview}
+                  >
+                    Done for now
+                  </Button>
+                </footer>
               </>
             )}
           </DialogContent>
         </Dialog>
       )}
       {active && expanded && !pausing && (
-        <Dialog open onOpenChange={setExpanded}>
-          <DialogContent>
-            <DialogTitle>Focus mode</DialogTitle>
-            <DialogDescription>{goal?.title}</DialogDescription>
-            {controls}
-            {error && <Alert variant="danger">{error}</Alert>}
-            <Button variant="secondary" onClick={() => setExpanded(false)}>
-              Minimize
-            </Button>
-          </DialogContent>
-        </Dialog>
+        <FocusMode
+          session={active}
+          time={clock(remaining)}
+          remaining={remaining}
+          completed={
+            state?.fullCount ?? state?.history.filter(full).length ?? 0
+          }
+          minimize={() => setExpanded(false)}
+          toggle={() => {
+            if (!busy)
+              transition(active.status === 'RUNNING' ? 'pause' : 'resume');
+          }}
+        >
+          {controls}
+          {error && <Alert variant="danger">{error}</Alert>}
+        </FocusMode>
       )}
       {(goals.isError || snapshot.isError) && (
         <Alert variant="warning">Could not sync. Retrying automatically…</Alert>
@@ -480,8 +474,8 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
         }}
       >
         {target && (
-          <DialogContent>
-            <DialogTitle>Focus on working unit</DialogTitle>
+          <DialogContent className="os-start">
+            <DialogTitle>Start Focus</DialogTitle>
             <DialogDescription>{target.title}</DialogDescription>
             <UnitChecklist
               key={target.id}
@@ -490,11 +484,11 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
               select={selectStep}
               locked={busy}
             />
-            <form
+            <Form
               className={styles.form}
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!step || active || !state) return;
+                if (busy || active || !state) return;
                 const mode = new FormData(event.currentTarget).get(
                   'mode',
                 ) as FocusSession['mode'];
@@ -505,7 +499,7 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
                     goalId: target.goalId,
                     workingUnitId: target.id,
                     scheduleId: target.scheduleId,
-                    checklistItemId: step,
+                    checklistItemId: step || undefined,
                     task: target.title,
                     mode,
                     plannedSeconds,
@@ -515,47 +509,48 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
                 });
               }}
             >
-              <Field label="Timer">
-                <select
-                  name="mode"
-                  defaultValue={
-                    state?.history.find((h) => h.workingUnitId === target.id)
-                      ?.mode ?? 'pomodoro'
-                  }
-                >
-                  <option value="pomodoro">Pomodoro</option>
-                  <option value="countdown">Countdown</option>
-                  <option value="stopwatch">Stopwatch</option>
-                </select>
-              </Field>
-              <Field label="Minutes (estimate for Stopwatch)">
-                <Input
-                  name="minutes"
-                  type="number"
-                  min={1}
-                  max={240}
-                  defaultValue={
-                    (state?.history.find((h) => h.workingUnitId === target.id)
-                      ?.plannedSeconds ?? 1500) / 60
-                  }
-                  required
-                />
-              </Field>
+              <TimerSetup
+                key={target.id}
+                previous={state?.history.find(
+                  (h) => h.workingUnitId === target.id,
+                )}
+                disabled={busy}
+              />
               {error && <Alert variant="danger">{error}</Alert>}
               {active && <Text>Another session is active.</Text>}
-              <Button
-                disabled={
-                  busy || !!active || !step || !state || snapshot.isError
-                }
-              >
-                Start focus
-              </Button>
-            </form>
+              <FormActions>
+                {[15, 25, 35, 50].map((n) => (
+                  <Button
+                    key={n}
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={(event) => {
+                      const input =
+                        event.currentTarget.form?.elements.namedItem('minutes');
+                      if (input instanceof HTMLInputElement) {
+                        input.value = String(n);
+                        input.dispatchEvent(
+                          new Event('input', { bubbles: true }),
+                        );
+                      }
+                    }}
+                  >
+                    {n}m
+                  </Button>
+                ))}
+                <Button
+                  disabled={busy || !!active || !state || snapshot.isError}
+                >
+                  Start focus
+                </Button>
+              </FormActions>
+            </Form>
           </DialogContent>
         )}
       </Dialog>
       {active && !expanded && !pausing && (
-        <aside className={styles.mini} aria-label="Current focus">
+        <aside data-fg="bar" className={styles.mini} aria-label="Current focus">
           <Button variant="secondary" onClick={() => setExpanded(true)}>
             {clock(remaining)} · Open timer
           </Button>
@@ -576,104 +571,58 @@ export function FocusPanel({ children }: { children?: ReactNode }) {
           </Button>
         </aside>
       )}
-      <div className={children ? styles.form : styles.grid}>
-        {children ?? (
-          <Plan
-            focus={{
-              totals: state?.unitTotals,
-              activeId: active?.workingUnitId,
-              start:
-                goal?.status === 'ACTIVE' &&
-                state &&
-                !active &&
-                !busy &&
-                !snapshot.isError
-                  ? (unit) => {
-                      setError('');
-                      selectStep('');
-                      choose({
-                        goalId: goal.id,
-                        id: unit.id,
-                        title: unit.title,
-                      });
-                    }
-                  : undefined,
-            }}
-            list={list}
-            goal={goal}
-            select={setSelected}
-            locked={!!active}
-            loading={goals.isLoading}
-            failed={goals.isError}
+    </>
+  );
+}
+
+function TimerSetup({
+  previous,
+  disabled,
+}: {
+  previous?: FocusSession;
+  disabled: boolean;
+}) {
+  const [mode, setMode] = useState(previous?.mode ?? 'pomodoro');
+  return (
+    <>
+      <fieldset disabled={disabled}>
+        <legend>Timer</legend>
+        <div className="os-modes">
+          {(['pomodoro', 'countdown', 'stopwatch'] as const).map((value) => (
+            <label key={value}>
+              <Radio
+                name="mode"
+                value={value}
+                checked={mode === value}
+                onChange={() => setMode(value)}
+              />
+              {value[0].toUpperCase() + value.slice(1)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset disabled={disabled}>
+        <legend>
+          {mode === 'stopwatch' ? 'Estimated minutes' : 'Duration'}
+        </legend>
+        <Field>
+          <Input
+            aria-label="Custom minutes"
+            name="minutes"
+            type="number"
+            min={1}
+            max={240}
+            required
+            defaultValue={(previous?.plannedSeconds ?? 1500) / 60}
           />
-        )}
-        {!children && !active && (
-          <Card surface="frost">
-            <Heading as="h2" size="md">
-              Focus session
-            </Heading>
-            {!state ? (
-              <Text role="status">
-                {snapshot.isError
-                  ? 'Sessions unavailable.'
-                  : 'Syncing sessions…'}
-              </Text>
-            ) : !goals.data ? (
-              <Text role="status">
-                {goals.isError ? 'Goals unavailable.' : 'Syncing goals…'}
-              </Text>
-            ) : goal && goal.status !== 'ACTIVE' ? (
-              <Text>Choose an active goal to start a timer.</Text>
-            ) : !goal ? (
-              <Text tone="secondary">Add a goal to start a timer.</Text>
-            ) : (
-              <Text tone="secondary">
-                Choose Focus on a working unit and select its checklist step to
-                begin.
-              </Text>
-            )}
-          </Card>
-        )}
-      </div>
-      {!children && (
-        <Card surface="frost">
-          <Heading as="h2" size="md">
-            Recent sessions
-          </Heading>
-          <div className={styles.milestones}>
-            {!state && (
-              <Text tone="secondary">
-                {snapshot.isError ? 'History unavailable.' : 'Loading history…'}
-              </Text>
-            )}
-            {state?.history.length === 0 && (
-              <Text tone="secondary">No completed sessions yet.</Text>
-            )}
-            {state?.history.map((item) => (
-              <div data-fg="row" key={item.id} className={styles.milestone}>
-                <div>
-                  <strong>{item.task}</strong>
-                  {item.checklistTitle && (
-                    <Text size="sm"> · {item.checklistTitle}</Text>
-                  )}
-                  {!!item.pauses?.length && (
-                    <Text size="sm">
-                      {' '}
-                      · Pauses: {item.pauses.map((p) => p.reason).join(', ')}
-                    </Text>
-                  )}
-                  <br />
-                  <Text tone="secondary">
-                    {list.find((g) => g.id === item.goalId)?.title} ·{' '}
-                    {new Date(item.startedAt).toLocaleString()}
-                  </Text>
-                </div>
-                <strong>{clock(Math.floor(item.elapsedMs / 1000))}</strong>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+        </Field>
+
+        <small>
+          {mode === 'stopwatch'
+            ? 'Counts up. The estimate does not stop the timer.'
+            : 'Choose a preset or enter 1–240 minutes.'}
+        </small>
+      </fieldset>
     </>
   );
 }

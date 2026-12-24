@@ -24,7 +24,7 @@ Execution sở hữu bố cục Home, dùng dữ liệu tổng hợp chung với
 
 ## Trải nghiệm Focus đã chốt (1D, 2B, 3B, 4B, 5B)
 
-- Focus từ một mục checklist đã chọn chạy ngay với cấu hình mặc định. Nếu chưa chọn, mở modal chọn hoặc thêm mục thuộc WU trước khi chạy (42B). Nút tùy chọn bên cạnh mở Dialog Setup để chỉnh trước khi Start. Không tự chạy khi chỉ mở URL.
+- Focus mở Start Focus, mặc định chọn toàn bộ WU. Có thể chọn hoặc thêm một bước, chọn Pomodoro, Countdown hoặc Stopwatch và chỉnh số phút trước khi bắt đầu. Continue focus giữ lại lựa chọn của phiên trước. Không tự chạy khi chỉ mở URL.
 - Settings cho chọn cách hiển thị khi bắt đầu. Focus Mode ẩn điều hướng, có panel checklist và ghi chú bật/tắt, nền theo theme, gradient hoặc ảnh cá nhân.
 - Thu nhỏ về màn hình trước với Mini Timer nổi ngoài điều hướng. Hỗ trợ Picture-in-Picture khi trình duyệt cho phép, nếu không dùng Mini Timer. Chuyển chế độ không tạo phiên mới.
 - Trong Focus, Pause thủ công dừng tính giờ ngay và mở modal bắt buộc chọn lý do từng lần (45B).
@@ -41,6 +41,12 @@ Execution sở hữu bố cục Home, dùng dữ liệu tổng hợp chung với
 
 - **3C:** Cho phép tùy chỉnh các trường hiển thị trên Goal Card. Ẩn trường không làm thay đổi dữ liệu Goal.
 - **4C:** Dialog tạo nhanh hiển thị ngay tên Goal, lĩnh vực (Area) và hạn hoàn thành (deadline). Sau khi tạo thành công, mở Goal Detail để lập kế hoạch. Không cần tạo Sub-goal, Task hay WU trong dialog.
+
+### Goal Detail — phương án ngày 24/12/2026
+
+- Goals Overview có tìm kiếm, lọc theo Area và trạng thái. Mỗi thẻ hiển thị kết quả, số Sub-goal hoàn thành, tỷ lệ thực thi và hạn mục tiêu theo cấu hình.
+- Goal Detail có bốn tab Overview, Sub-goals, Outcomes và Insights. Overview tóm tắt kết quả, thực thi và thời gian Focus. Sub-goals hiển thị cây có thể thu gọn. Outcomes quản lý chỉ số chính, phụ và lịch sử đo. Insights đối chiếu kết quả với công sức theo thời gian.
+- Chỉ đặt thao tác Focus ở Working Unit. Giữ Mini Timer khi đang có phiên. Dùng các component Glass chung của Design System.
 
 ## Bản đồ màn hình
 

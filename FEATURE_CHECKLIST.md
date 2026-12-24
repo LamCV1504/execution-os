@@ -4,6 +4,18 @@
 
 Cập nhật 19/12/2026 theo mã nguồn và kiểm thử hiện có. Ô đã đánh dấu chỉ xác nhận đúng phạm vi ghi trong dòng đó. **P0** để dùng thật trên hai máy; **P1** để quản lý công việc trọn vẹn; **P2** để hoàn thiện portfolio. Không cần làm xong P1/P2 mới dùng được timer.
 
+## Goals — thứ tự triển khai đã chốt
+
+Ngày 24/12/2026. Mỗi bước dưới đây chỉ đánh dấu khi đã nghiệm thu đủ phạm vi.
+
+- [ ] P0 · 1. Chuẩn hóa trạng thái Goal và các cấp con, tách lưu trữ khỏi trạng thái và kiểm tra chuyển đổi dữ liệu cũ.
+- [ ] P0 · 2. Đồng bộ Complete, Cancel và Reopen giữa các cấp, kiểm thử cả API và demo.
+- [ ] P0 · 3. Đối chiếu Outcome, Sub-goal Completion, Execution và Effort trên Goals, Home và Insights.
+- [ ] P1 · 4. Hoàn thiện Goals Overview và Goal Detail theo [thiết kế](./MFE_SCREENS.md#goals-overview--lựa-chọn-đã-chốt).
+- [ ] P1 · 5. Hỗ trợ nhiều Outcome và lịch sử đo, bảo toàn dữ liệu measure hiện có.
+- [ ] P1 · 6. Hoàn thiện phân bổ Cycle theo Sub-goal và liên kết với lịch Working Unit.
+- [ ] P2 · 7. Hoàn thiện Goal Insights để đối chiếu kết quả với thời gian và số phiên.
+
 ## P0 · 1. Thống nhất giao diện trước khi phát triển tiếp
 
 - [x] Tích hợp FINORA Glass Lite vào [Design System](packages/design-system/src/styles/index.scss), Shell, Planning và Storybook; có thể tắt bằng cách gỡ thuộc tính data-ui-style trên html.

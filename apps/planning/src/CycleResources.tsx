@@ -1,3 +1,4 @@
+import { Checkbox, Form, FormActions } from '@execution-os/design-system';
 import { useState } from 'react';
 import {
   initialBudget,
@@ -73,7 +74,8 @@ export function CycleResources({
       {editable && (
         <details open={!b.minutes}>
           <summary>Time budget & checkpoints</summary>
-          <form
+          <Form
+            check={checkPoints}
             key={[
               b.minutes,
               b.buffer,
@@ -125,8 +127,10 @@ export function CycleResources({
                 defaultValue={b.checkpoints.map((p) => p.percent).join(', ')}
               />
             </Field>
-            <Button disabled={busy}>Save budget</Button>
-          </form>
+            <FormActions>
+              <Button disabled={busy}>Save budget</Button>
+            </FormActions>
+          </Form>
         </details>
       )}
       <Heading as="h4" size="md">
@@ -167,7 +171,7 @@ export function CycleResources({
       {editable &&
         (available.length ? (
           <>
-            <form
+            <Form
               className={styles.actions}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -210,18 +214,19 @@ export function CycleResources({
                 />
               </Field>
               <label>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={percent}
                   disabled={usable <= 0}
-                  onChange={(e) => asPercent(e.target.checked)}
+                  onCheckedChange={(v) => asPercent(v === true)}
                 />{' '}
                 Use % after buffer
               </label>
-              <Button disabled={busy || (percent && usable <= 0)}>
-                Set allocation
-              </Button>
-            </form>
+              <FormActions>
+                <Button disabled={busy || (percent && usable <= 0)}>
+                  Set allocation
+                </Button>
+              </FormActions>
+            </Form>
             <Text tone="secondary">
               Includes open units and future units under this sub-goal. Saving
               again replaces its budget.
@@ -245,7 +250,7 @@ export function CycleResources({
                 {p.recorded} · {p.note}
               </Text>
             ) : editable && c.status === 'ACTIVE' ? (
-              <form
+              <Form
                 className={styles.actions}
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -260,8 +265,10 @@ export function CycleResources({
                 <Field label={'Review ' + p.percent + '%'}>
                   <Input name="note" required maxLength={2000} />
                 </Field>
-                <Button disabled={busy}>Record checkpoint</Button>
-              </form>
+                <FormActions>
+                  <Button disabled={busy}>Record checkpoint</Button>
+                </FormActions>
+              </Form>
             ) : (
               <Text>Not recorded</Text>
             )}
@@ -323,4 +330,14 @@ export function CycleResources({
       )}
     </section>
   );
+}
+
+function checkPoints(input: HTMLInputElement) {
+  if (input.name !== 'points' || !input.value.trim()) return;
+  const points = input.value.split(',').map(Number);
+  if (
+    points.some((n) => !Number.isInteger(n) || n < 1 || n > 99) ||
+    new Set(points).size !== points.length
+  )
+    return 'Enter unique percentages from 1 to 99, separated by commas.';
 }

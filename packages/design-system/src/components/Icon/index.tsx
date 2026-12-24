@@ -1,5 +1,12 @@
 import type { IconProps as PhosphorIconProps } from '@phosphor-icons/react';
 import {
+  PaletteIcon,
+  CaretDownIcon,
+  CaretLineRightIcon,
+  CaretLineLeftIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  BellIcon,
   ChartBarIcon,
   CalendarIcon,
   CheckIcon,
@@ -11,6 +18,13 @@ import {
 } from '@phosphor-icons/react';
 
 export type IconName =
+  | 'palette'
+  | 'down'
+  | 'expand'
+  | 'collapse'
+  | 'eye'
+  | 'hidden'
+  | 'bell'
   | 'home'
   | 'target'
   | 'flag'
@@ -21,6 +35,13 @@ export type IconName =
   | 'bar-chart';
 
 const icons = {
+  palette: PaletteIcon,
+  down: CaretDownIcon,
+  expand: CaretLineRightIcon,
+  collapse: CaretLineLeftIcon,
+  eye: EyeIcon,
+  hidden: EyeSlashIcon,
+  bell: BellIcon,
   home: HouseIcon,
   target: TargetIcon,
   flag: FlagIcon,

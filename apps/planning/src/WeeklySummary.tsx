@@ -1,4 +1,5 @@
-﻿import { useState } from 'react';
+import { Form, FormActions } from '@execution-os/design-system';
+import { useState } from 'react';
 import { baseApi } from '@execution-os/api-client';
 import {
   Alert,
@@ -101,7 +102,7 @@ function ContinueNextWeek({
           Math.max(row.planned, row.committed) -
           Math.floor(row.actualMs / 60000);
         return (
-          <form
+          <Form
             key={row.id}
             className={styles.actions}
             onSubmit={(event) => {
@@ -129,13 +130,15 @@ function ContinueNextWeek({
                 defaultValue={estimate > 0 ? estimate : undefined}
               />
             </Field>
-            <Button
-              disabled={isFetching || state.isLoading || !!data.plan.review}
-              variant="secondary"
-            >
-              Continue next week
-            </Button>
-          </form>
+            <FormActions>
+              <Button
+                disabled={isFetching || state.isLoading || !!data.plan.review}
+                variant="secondary"
+              >
+                Continue next week
+              </Button>
+            </FormActions>
+          </Form>
         );
       })}
       {state.isError && (
@@ -368,7 +371,7 @@ export function WeeklySummary({
                     ? 'Save the original plan once. You can still change dates and add urgent work.'
                     : 'Save a final snapshot. Later edits will not rewrite this review.'}
             </DialogDescription>
-            <form
+            <Form
               className={styles.form}
               onSubmit={(event) => {
                 event.preventDefault();
@@ -450,14 +453,16 @@ export function WeeklySummary({
                 </>
               )}
               {error && <Alert variant="danger">{error}</Alert>}
-              <Button disabled={busy}>
-                {modal === 'Commit plan'
-                  ? 'Confirm commitment'
-                  : modal === 'Review week'
-                    ? 'Save review'
-                    : 'Save'}
-              </Button>
-            </form>
+              <FormActions>
+                <Button disabled={busy}>
+                  {modal === 'Commit plan'
+                    ? 'Confirm commitment'
+                    : modal === 'Review week'
+                      ? 'Save review'
+                      : 'Save'}
+                </Button>
+              </FormActions>
+            </Form>
           </DialogContent>
         )}
       </Dialog>

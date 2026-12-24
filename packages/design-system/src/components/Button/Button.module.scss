@@ -59,7 +59,7 @@
 }
 
 .md {
-  min-height: 2.5rem;
+  min-height: var(--control-height);
   padding-inline: var(--space-4);
   font-size: var(--font-size-md);
 }
