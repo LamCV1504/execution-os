@@ -1,3 +1,4 @@
+import type { Decision } from '@execution-os/contracts';
 import type {
   Goal,
   Milestone,
@@ -40,6 +41,7 @@ export const goalsApi = baseApi
           mid: string;
           tid: string;
           id?: string;
+          decision?: Decision;
           body?: {
             title?: string;
             description?: string;
@@ -50,7 +52,8 @@ export const goalsApi = baseApi
           };
         }
       >({
-        query: ({ goalId, mid, tid, id, body }) => ({
+        query: ({ goalId, mid, tid, id, body, decision }) => ({
+          params: decision ? { decision } : undefined,
           url:
             '/goals/' +
             goalId +
@@ -63,7 +66,7 @@ export const goalsApi = baseApi
           method: !body ? 'DELETE' : id ? 'PATCH' : 'POST',
           body,
         }),
-        invalidatesTags: (_, error) => (error ? [] : ['Plan']),
+        invalidatesTags: (_, error) => (error ? [] : ['Goal', 'Plan']),
       }),
       listGoals: builder.query<{ data: IGetGoalResponse['data'][] }, void>({
         query: () => '/goals',
@@ -79,9 +82,16 @@ export const goalsApi = baseApi
       }),
       write: builder.mutation<
         { data: Goal | Step | Task },
-        { goalId?: string; mid?: string; id?: string; body?: Draft }
+        {
+          goalId?: string;
+          mid?: string;
+          id?: string;
+          decision?: Decision;
+          body?: Draft;
+        }
       >({
-        query: ({ goalId, mid, id, body }) => ({
+        query: ({ goalId, mid, id, body, decision }) => ({
+          params: decision ? { decision } : undefined,
           url:
             '/goals' +
             (goalId ? '/' + goalId + '/milestones' : '') +
@@ -90,8 +100,7 @@ export const goalsApi = baseApi
           method: !body ? 'DELETE' : id ? 'PATCH' : 'POST',
           body,
         }),
-        invalidatesTags: (_, error, arg) =>
-          error ? [] : arg.goalId ? ['Plan'] : ['Goal', 'Plan'],
+        invalidatesTags: (_, error) => (error ? [] : ['Goal', 'Plan']),
       }),
       getGoal: builder.query<IGetGoalResponse, string>({
         query: (goalId) => `/goals/${goalId}`,

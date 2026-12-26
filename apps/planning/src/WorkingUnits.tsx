@@ -1,3 +1,4 @@
+import { useWorkTransition } from './useTransition';
 import { Form, FormActions } from '@execution-os/design-system';
 import { UnitChecklist } from './UnitChecklist';
 import { useState } from 'react';
@@ -43,6 +44,7 @@ type Props = {
   units: WorkingUnit[];
 };
 export function WorkingUnits({ focus, units, ...parent }: Props) {
+  const { run, confirmation } = useWorkTransition();
   const [checklist, showChecklist] = useState<WorkingUnit>();
   const [editor, setEditor] = useState<Editor>();
   const [write, { isLoading }] = goalsApi.useWriteUnitMutation();
@@ -57,7 +59,12 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
     if (isLoading) return;
     setError(false);
     try {
-      await write({ ...parent, id, body }).unwrap();
+      if (
+        !(await run((decision) =>
+          write({ ...parent, id, body, decision }).unwrap(),
+        ))
+      )
+        return;
       edit();
     } catch {
       setError(true);
@@ -73,8 +80,12 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
       <div className={styles.cardHeader}>
         <Text size="sm">
           Working units ·{' '}
-          {active.filter((u) => u.status === 'COMPLETED').length}/
-          {active.length} done
+          {active.length
+            ? active.filter((u) => u.status === 'COMPLETED').length +
+              '/' +
+              active.length +
+              ' done'
+            : '—'}
         </Text>
         <Button
           size="sm"
@@ -303,6 +314,7 @@ export function WorkingUnits({ focus, units, ...parent }: Props) {
           </DialogContent>
         )}
       </Dialog>
+      {confirmation}
     </div>
   );
 }

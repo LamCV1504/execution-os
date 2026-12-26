@@ -1,3 +1,4 @@
+import { useWorkTransition } from './useTransition';
 import { Radio, Form, FormActions } from '@execution-os/design-system';
 import { UnitChecklist } from './UnitChecklist';
 import { useEffect, useState } from 'react';
@@ -27,6 +28,7 @@ function clock(seconds: number) {
 }
 
 export function FocusPanel() {
+  const { run, confirmation } = useWorkTransition();
   const [step, selectStep] = useState('');
   const [pause, setPause] = useState<{
     id: string;
@@ -349,19 +351,23 @@ export function FocusPanel() {
                           variant="secondary"
                           disabled={busy}
                           onClick={() => {
-                            if (
-                              window.confirm('Mark this working unit complete?')
-                            )
-                              void save(async () => {
-                                await writeUnit({
-                                  goalId: last.goalId,
-                                  mid: parent.mid,
-                                  tid: parent.tid,
-                                  id: parent.unit!.id,
-                                  body: { status: WorkingUnitStatus.COMPLETED },
-                                }).unwrap();
+                            void save(async () => {
+                              if (
+                                await run((decision) =>
+                                  writeUnit({
+                                    decision,
+                                    goalId: last.goalId,
+                                    mid: parent.mid,
+                                    tid: parent.tid,
+                                    id: parent.unit!.id,
+                                    body: {
+                                      status: WorkingUnitStatus.COMPLETED,
+                                    },
+                                  }).unwrap(),
+                                )
+                              )
                                 closeReview();
-                              });
+                            });
                           }}
                         >
                           Complete unit
@@ -549,6 +555,7 @@ export function FocusPanel() {
           </DialogContent>
         )}
       </Dialog>
+      {confirmation}
       {active && !expanded && !pausing && (
         <aside data-fg="bar" className={styles.mini} aria-label="Current focus">
           <Button variant="secondary" onClick={() => setExpanded(true)}>

@@ -5,6 +5,7 @@ export interface IGetGoalResponse {
 }
 
 export interface IUpdateGoalRequest {
+  measure?: Goal['measure'];
   id: string;
   title?: string;
   description?: string;

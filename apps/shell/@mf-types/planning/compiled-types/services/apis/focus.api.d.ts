@@ -16,7 +16,7 @@ export declare const focusApi: import("@reduxjs/toolkit/query").Api<import("@red
     snapshot: import("@reduxjs/toolkit/query").QueryDefinition<void, import("@reduxjs/toolkit/query").BaseQueryFn<string | import("@reduxjs/toolkit/query").FetchArgs, unknown, import("@reduxjs/toolkit/query").FetchBaseQueryError, {}, import("@reduxjs/toolkit/query").FetchBaseQueryMeta>, "Plan" | "Focus" | "Checklist", FocusSnapshot & {
         received: number;
     }, "executionOsApi", unknown>;
-    start: import("@reduxjs/toolkit/query").MutationDefinition<Pick<FocusSession, "mode" | "task" | "goalId" | "plannedSeconds"> & {
+    start: import("@reduxjs/toolkit/query").MutationDefinition<Pick<FocusSession, "mode" | "goalId" | "task" | "plannedSeconds"> & {
         workingUnitId: string;
         checklistItemId?: string;
         scheduleId?: string;

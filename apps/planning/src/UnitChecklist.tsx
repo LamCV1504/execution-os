@@ -70,6 +70,11 @@ export function UnitChecklist({ unitId, selected, select, locked }: Props) {
       ) : (
         !currentData && <Text role="status">Loading checklist…</Text>
       )}
+      {!select &&
+        !!currentData?.data.length &&
+        currentData.data.every((item) => item.completed) && (
+          <Text>All steps done. Confirm completion separately when ready.</Text>
+        )}
       {currentData?.data.map((item) => (
         <div key={item.id} className={styles.actions}>
           <label

@@ -26,7 +26,7 @@ export function agenda(db: Database): Router {
     '/',
     route(async (_, owner) => {
       const units = await db.execute(sql`
-      SELECT u.id,u.goal_id AS "goalId",u.title,u.status,u.scheduled_at AS "scheduledAt",
+      SELECT u.id,u.milestone_id AS mid,u.goal_id AS "goalId",u.title,u.status,u.scheduled_at AS "scheduledAt",
         u.completed_at AS "completedAt",t.title AS "taskTitle",
         (u.archived_at IS NULL AND t.archived_at IS NULL AND m.archived_at IS NULL AND u.status IN ('TODO','IN_PROGRESS') AND t.status IN ('TODO','IN_PROGRESS') AND m.status IN ('TODO','IN_PROGRESS')) AS eligible
       FROM execution_os.working_units u
@@ -50,6 +50,8 @@ export function agenda(db: Database): Router {
         .orderBy(desc(sessions.endedAt));
       const steps = await db
         .select({
+          id: milestones.id,
+          title: milestones.title,
           goalId: milestones.goalId,
           status: milestones.status,
           weight: milestones.weight,

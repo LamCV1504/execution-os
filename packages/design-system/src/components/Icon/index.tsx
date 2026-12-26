@@ -1,5 +1,9 @@
 import type { IconProps as PhosphorIconProps } from '@phosphor-icons/react';
 import {
+  SquaresFourIcon,
+  FunnelIcon,
+  SlidersHorizontalIcon,
+  PlusIcon,
   PaletteIcon,
   CaretDownIcon,
   CaretLineRightIcon,
@@ -18,6 +22,10 @@ import {
 } from '@phosphor-icons/react';
 
 export type IconName =
+  | 'grid'
+  | 'filter'
+  | 'settings'
+  | 'plus'
   | 'palette'
   | 'down'
   | 'expand'
@@ -35,6 +43,10 @@ export type IconName =
   | 'bar-chart';
 
 const icons = {
+  grid: SquaresFourIcon,
+  filter: FunnelIcon,
+  settings: SlidersHorizontalIcon,
+  plus: PlusIcon,
   palette: PaletteIcon,
   down: CaretDownIcon,
   expand: CaretLineRightIcon,

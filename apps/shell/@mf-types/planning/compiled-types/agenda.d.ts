@@ -1,5 +1,6 @@
 import type { FocusSession, WorkingUnit } from '@execution-os/contracts';
 export type Entry = Pick<WorkingUnit, 'id' | 'title' | 'status' | 'scheduledAt' | 'completedAt'> & {
+    mid: string;
     goalId: string;
     taskTitle: string;
     eligible: boolean;
@@ -37,6 +38,8 @@ export type Rule = {
 export interface Agenda {
     targets: Rule[];
     steps: {
+        id: string;
+        title: string;
         goalId: string;
         status: string;
         weight?: number;

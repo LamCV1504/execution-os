@@ -1,3 +1,4 @@
+import { transition, prompts, type Decision } from '@execution-os/contracts';
 import { cycleHandlers } from '../cycles.mock';
 import {
   emptyWeek,
@@ -113,6 +114,59 @@ const planningHandlers = [
           );
       }
     }
+
+    const goal = db.goals.find((g) => g.id === params.id);
+    if (
+      goal &&
+      body &&
+      typeof body === 'object' &&
+      ('status' in body || request.method === 'POST')
+    ) {
+      const steps = db.steps.filter((m) => m.goalId === goal.id);
+      const tasks = steps.flatMap((m) => m.tasks ?? []);
+      const units = tasks.flatMap((t) =>
+        (t.workingUnits ?? []).map((u) => ({
+          ...u,
+          milestoneId: t.milestoneId,
+        })),
+      );
+      const pending =
+        !!params.uid &&
+        JSON.parse(
+          localStorage.getItem('execution-os.demo.checklist.v1') ?? '[]',
+        ).some(
+          (i: { workingUnitId: string; completed: boolean }) =>
+            i.workingUnitId === params.uid && !i.completed,
+        );
+      const changes = transition(
+        { goal, steps, tasks, units },
+        params as Record<string, string>,
+        String((body as { status?: string }).status ?? 'TODO'),
+        (new URL(request.url).searchParams.get(
+          'decision',
+        ) as Decision | null) ?? undefined,
+        pending,
+        request.method === 'POST',
+      );
+      if (changes.prompt)
+        return HttpResponse.json(
+          { prompt: changes.prompt, message: prompts[changes.prompt] },
+          { status: 409 },
+        );
+      if (changes.reactivate) goal.status = GoalStatus.ACTIVE;
+      const patch = {
+        status: changes.status,
+        updatedAt: new Date().toISOString(),
+      };
+      for (const m of steps)
+        if (changes.steps.includes(m.id)) Object.assign(m, patch);
+      for (const t of tasks) {
+        if (changes.tasks.includes(t.id)) Object.assign(t, patch);
+        for (const u of t.workingUnits ?? [])
+          if (changes.units.includes(u.id)) Object.assign(u, patch);
+      }
+      if (changes.units.length) clearFutureSlots(changes.units);
+    }
     if (request.method === 'DELETE') {
       const saved = JSON.parse(
         localStorage.getItem('execution-os.demo.focus.v1') ?? '{}',
@@ -169,18 +223,7 @@ const planningHandlers = [
         unit.completedAt =
           unit.status === 'COMPLETED' ? (unit.completedAt ?? now) : undefined;
         if (unit.status === 'COMPLETED' || unit.status === 'CANCELLED') {
-          localStorage.setItem(
-            scheduleKey,
-            JSON.stringify(
-              slots().filter(
-                (s) =>
-                  protectedSlot(s) ||
-                  s.workingUnitId !== unit.id ||
-                  Date.parse(s.day + 'T' + (s.clock ?? '23:59:59') + '+07:00') <
-                    Date.now(),
-              ),
-            ),
-          );
+          clearFutureSlots([unit.id]);
         }
         localStorage.setItem(key, JSON.stringify(db));
         return HttpResponse.json({ data: unit });
@@ -325,6 +368,7 @@ handlers.push(
         (t.workingUnits ?? []).map((u) => ({
           ...u,
           goalId: m.goalId,
+          mid: m.id,
           taskTitle: t.title,
           eligible: [m, t, u].every(canFocusWork),
         })),
@@ -445,3 +489,18 @@ handlers.push(
     }),
   ),
 );
+
+function clearFutureSlots(ids: string[]) {
+  localStorage.setItem(
+    scheduleKey,
+    JSON.stringify(
+      slots().filter(
+        (s) =>
+          protectedSlot(s) ||
+          !ids.includes(s.workingUnitId) ||
+          Date.parse(s.day + 'T' + (s.clock ?? '23:59:59') + '+07:00') <
+            Date.now(),
+      ),
+    ),
+  );
+}

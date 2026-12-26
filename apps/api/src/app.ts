@@ -1,3 +1,4 @@
+import { Confirmation } from './modules/transitions';
 import { agenda } from './modules/agenda';
 import { weekly } from './modules/weekly';
 import express, { type ErrorRequestHandler } from 'express';
@@ -49,13 +50,25 @@ export function createApp(
 
   const errors: ErrorRequestHandler = (error, _, res, _next) => {
     if (error instanceof HttpError) {
-      res.status(error.status).json({ message: error.message });
+      res
+        .status(error.status)
+        .json({
+          message: error.message,
+          prompt: error instanceof Confirmation ? error.prompt : undefined,
+        });
       return;
     }
     const code = error.cause?.code ?? error.code;
     const constraint = error.cause?.constraint ?? error.constraint;
-    if (code === '23503' && ['focus_unit_history', 'focus_checklist_history'].includes(constraint))
-      res.status(409).json({ message: 'This item has focus history and cannot be deleted.' });
+    if (
+      code === '23503' &&
+      ['focus_unit_history', 'focus_checklist_history'].includes(constraint)
+    )
+      res
+        .status(409)
+        .json({
+          message: 'This item has focus history and cannot be deleted.',
+        });
     else if (code === '23505')
       res.status(409).json({ message: 'A timer is already active' });
     else if (code === '23503')

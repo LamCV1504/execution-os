@@ -1,3 +1,4 @@
+import type { Decision } from '@execution-os/contracts';
 import type { Goal, Milestone, Task, WorkingUnit } from '@execution-os/contracts';
 export type Step = Milestone & {
     position: number;
@@ -27,6 +28,7 @@ export declare const goalsApi: import("@reduxjs/toolkit/query").Api<import("@red
         mid: string;
         tid: string;
         id?: string;
+        decision?: Decision;
         body?: {
             title?: string;
             description?: string;
@@ -51,6 +53,7 @@ export declare const goalsApi: import("@reduxjs/toolkit/query").Api<import("@red
         goalId?: string;
         mid?: string;
         id?: string;
+        decision?: Decision;
         body?: Draft;
     }, import("@reduxjs/toolkit/query").BaseQueryFn<string | import("@reduxjs/toolkit/query").FetchArgs, unknown, import("@reduxjs/toolkit/query").FetchBaseQueryError, {}, import("@reduxjs/toolkit/query").FetchBaseQueryMeta>, "Plan" | "Goal", {
         data: Goal | Step | Task;

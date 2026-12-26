@@ -4,3 +4,4 @@ export * from './focus.js';
 export * from './cycles.js';
 export * from './weekly.js';
 export * from './lifecycle.js';
+export * from './transitions.js';

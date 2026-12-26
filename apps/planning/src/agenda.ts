@@ -4,7 +4,7 @@ import type { FocusSession, WorkingUnit } from '@execution-os/contracts';
 export type Entry = Pick<
   WorkingUnit,
   'id' | 'title' | 'status' | 'scheduledAt' | 'completedAt'
-> & { goalId: string; taskTitle: string; eligible: boolean };
+> & { mid: string; goalId: string; taskTitle: string; eligible: boolean };
 export type Slot = {
   originalClock?: string | null;
   confirmed?: boolean;
@@ -34,7 +34,13 @@ export type Target = {
 export type Rule = { effective: string; config: Target };
 export interface Agenda {
   targets: Rule[];
-  steps: { goalId: string; status: string; weight?: number }[];
+  steps: {
+    id: string;
+    title: string;
+    goalId: string;
+    status: string;
+    weight?: number;
+  }[];
   units: Entry[];
   slots: Slot[];
   history: FocusSession[];

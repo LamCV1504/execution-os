@@ -117,6 +117,25 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
           .expect(200)
       ).body.data;
       const unitUrl = units + '/' + u.id;
+      const early = await home
+        .patch(base)
+        .send({ status: 'COMPLETED' })
+        .expect(409);
+      expect(early.body.prompt).toBe('early');
+      const cancel = await home
+        .patch(urlTask)
+        .send({ status: 'CANCELLED' })
+        .expect(409);
+      expect(cancel.body.prompt).toBe('cancel');
+      await home
+        .patch(urlTask + '?decision=confirm')
+        .send({ status: 'CANCELLED' })
+        .expect(200);
+      expect(
+        (await office.get(plan)).body.data[0].tasks[0].workingUnits[0].status,
+      ).toBe('CANCELLED');
+      await home.patch(urlTask).send({ status: 'IN_PROGRESS' }).expect(200);
+      await home.patch(unitUrl).send({ status: 'TODO' }).expect(200);
       const slot = {
         workingUnitId: u.id,
         day: '2099-01-01',
@@ -161,14 +180,27 @@ test.skipIf(!process.env.TEST_DATABASE_URL)(
         estimatedSessions: 1,
         completedAt: finished.completedAt,
       });
+      for (const url of [urlTask, plan + '/' + m.id, base]) {
+        await home.patch(url).send({ status: 'COMPLETED' }).expect(200);
+      }
+      const reopen = await home
+        .patch(unitUrl)
+        .send({ status: 'TODO' })
+        .expect(409);
+      expect(reopen.body.prompt).toBe('reopen');
       expect(
         (
           await home
-            .patch(unitUrl)
+            .patch(unitUrl + '?decision=reopenGoal')
             .send({ status: 'TODO', scheduledAt: null })
             .expect(200)
         ).body.data.completedAt,
       ).toBeNull();
+      expect((await office.get(plan)).body.data[0]).toMatchObject({
+        status: 'IN_PROGRESS',
+        tasks: [{ status: 'IN_PROGRESS' }],
+      });
+      expect((await office.get(base)).body.data.status).toBe('ACTIVE');
       await home
         .patch(plan + '/' + m.id)
         .send({ status: 'TODO' })

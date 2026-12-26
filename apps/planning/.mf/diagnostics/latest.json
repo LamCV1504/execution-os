@@ -1,10 +1,10 @@
 {
   "latestErrorEvent": {
     "code": "TYPE-001",
-    "message": "Failed to generate type declaration. Execute the below cmd to reproduce and fix the error. #TYPE-001\nargs: {\"cmd\":\"C:\\\\nvm4w\\\\nodejs\\\\node.exe \\\"D:\\\\\\\\Programming\\\\\\\\Personal Project\\\\\\\\focus\\\\\\\\execution-os\\\\\\\\node_modules\\\\\\\\.pnpm\\\\\\\\typescript@6.0.3\\\\\\\\node_modules\\\\\\\\typescript\\\\\\\\bin\\\\\\\\tsc\\\" --project \\\"D:\\\\\\\\Programming\\\\\\\\Personal Project\\\\\\\\focus\\\\\\\\execution-os\\\\\\\\apps\\\\\\\\planning\\\\\\\\node_modules\\\\\\\\.federation\\\\\\\\tsconfig.72d232695d7b15ae6272f4cb6a9fc370.json\\\"\"}\nView the docs to see how to solve: https://module-federation.io/guide/troubleshooting/type#type-001",
+    "message": "Failed to generate type declaration. Execute the below cmd to reproduce and fix the error. #TYPE-001\nargs: {\"cmd\":\"/home/lamcv/.nvm/versions/node/v22.23.3/bin/node /home/lamcv/Downloads/a2/execution-os/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/bin/tsc --project /home/lamcv/Downloads/a2/execution-os/apps/planning/node_modules/.federation/tsconfig.e27204c1a9d57098ad515dba7be3eeb4.json\"}\nView the docs to see how to solve: https://module-federation.io/guide/troubleshooting/type#type-001",
     "args": {
-      "cmd": "C:\\nvm4w\\nodejs\\node.exe \"D:\\\\Programming\\\\Personal Project\\\\focus\\\\execution-os\\\\node_modules\\\\.pnpm\\\\typescript@6.0.3\\\\node_modules\\\\typescript\\\\bin\\\\tsc\" --project \"D:\\\\Programming\\\\Personal Project\\\\focus\\\\execution-os\\\\apps\\\\planning\\\\node_modules\\\\.federation\\\\tsconfig.72d232695d7b15ae6272f4cb6a9fc370.json\""
+      "cmd": "/home/lamcv/.nvm/versions/node/v22.23.3/bin/node /home/lamcv/Downloads/a2/execution-os/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/bin/tsc --project /home/lamcv/Downloads/a2/execution-os/apps/planning/node_modules/.federation/tsconfig.e27204c1a9d57098ad515dba7be3eeb4.json"
     },
-    "timestamp": 1798124746643
+    "timestamp": 1798175117227
   }
 }

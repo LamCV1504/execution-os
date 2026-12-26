@@ -16,10 +16,11 @@ import {
 } from '@execution-os/design-system';
 import { Plan } from './Plan';
 import { FocusPanel } from './FocusPanel';
-import { focusApi } from './services/apis/focus.api';
+
 import { Insights } from './Insights';
-import { DailyTargets, metrics } from './DailyTargets';
-import { Cycles, CurrentCycle } from './Cycles';
+import { DailyTargets } from './DailyTargets';
+import { Home } from './Home';
+import { Cycles } from './Cycles';
 import { WeeklySummary } from './WeeklySummary';
 import {
   activity,
@@ -51,7 +52,12 @@ function Weekly({
   slots: Slot[];
   today: string;
 }) {
-  const [shift, move] = useState(0);
+  const defaultDay = location.hash.endsWith('?tomorrow')
+    ? offset(today, 1)
+    : today;
+  const [shift, move] = useState(
+    defaultDay !== today && new Date(today).getUTCDay() === 0 ? 1 : 0,
+  );
   const [view, setView] = useState(
     () => localStorage.getItem('weekly-view') || 'Board',
   );
@@ -297,7 +303,9 @@ function Weekly({
                 name="day"
                 type="date"
                 required
-                defaultValue={edit?.day ?? (shift ? start : today)}
+                defaultValue={
+                  edit?.day ?? (days.includes(defaultDay) ? defaultDay : start)
+                }
               />
             </Field>
             <Field label="Time (optional)">
@@ -433,240 +441,6 @@ function Weekly({
   );
 }
 
-const localClock = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
-function HomeHero({
-  open,
-  slots,
-  filter,
-  now,
-}: {
-  open: Entry[];
-  slots: Slot[];
-  filter: string;
-  now: number;
-}) {
-  const session = focusApi.useSnapshotQuery().data?.active;
-  const today = dayOf(now);
-  const agenda = slots
-    .flatMap((slot) => {
-      const unit = open.find((u) => u.id === slot.workingUnitId);
-      if (!unit || slot.confirmed) return [];
-      const start = Date.parse(
-        slot.day + 'T' + (slot.clock ?? '00:00') + ':00+07:00',
-      );
-      const end = start + slot.minutes * 60000;
-      if (slot.clock ? end <= now : slot.day !== today) return [];
-      return [
-        {
-          unit,
-          slot,
-          start,
-          end,
-          rank: !slot.clock ? 2 : start <= now ? 0 : 1,
-        },
-      ];
-    })
-    .sort(
-      (a, b) =>
-        a.rank - b.rank ||
-        (a.rank === 0 ? b.start - a.start : a.start - b.start),
-    );
-  const pick = agenda[0];
-  const unit = session
-    ? open.find((u) => u.id === session.workingUnitId)
-    : (pick?.unit ?? open.find((u) => u.status === 'IN_PROGRESS'));
-  const slot = session
-    ? slots.find((s) => s.id === session.scheduleId)
-    : pick?.slot;
-  const label = session
-    ? session.status === 'PAUSED'
-      ? 'Paused'
-      : 'Focusing'
-    : pick
-      ? ['On now', 'Up next', 'Anytime today'][pick.rank]
-      : unit
-        ? 'Continue working'
-        : 'No upcoming slots';
-  return (
-    <Card surface="frost" className={styles.hero}>
-      <div className={styles.heroTop}>
-        <span>
-          {new Date(today).toLocaleDateString('en-GB', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            timeZone: 'UTC',
-          })}
-        </span>
-        <time>{localClock.format(now)}</time>
-      </div>
-      <div className={styles.heroBody}>
-        <strong className={styles.signal}>{label}</strong>
-        <h2>
-          {session?.task ?? unit?.title ?? 'Plan your next focus session'}
-        </h2>
-        {unit && <Text tone="secondary">{unit.taskTitle}</Text>}
-        {slot ? (
-          <strong>
-            {slot.day !== today &&
-              new Date(slot.day).toLocaleDateString('en-GB', {
-                day: 'numeric',
-                month: 'short',
-                timeZone: 'UTC',
-              }) + ' · '}
-            {slot.clock
-              ? slot.clock +
-                ' – ' +
-                localClock.format(
-                  Date.parse(slot.day + 'T' + slot.clock + ':00+07:00') +
-                    slot.minutes * 60000,
-                )
-              : 'Anytime'}{' '}
-            · {slot.minutes} min
-          </strong>
-        ) : (
-          !session && (
-            <Text>
-              {unit
-                ? 'Outside schedule'
-                : 'Choose a working unit and a time in Weekly Plan.'}
-            </Text>
-          )
-        )}
-      </div>
-      <div className={styles.actions}>
-        {session ? (
-          <Button onClick={() => window.dispatchEvent(new Event('show-focus'))}>
-            Return to timer
-          </Button>
-        ) : (
-          unit && <Button onClick={() => focus(unit, slot?.id)}>Focus</Button>
-        )}
-        <a href="#/planning/week">Weekly plan →</a>
-      </div>
-      <div className={styles.heroFoot}>
-        {filter || 'All areas'} ·{' '}
-        {agenda.filter((item) => item.slot.day === today).length} open slots
-        today
-      </div>
-    </Card>
-  );
-}
-function WeekStats({
-  days,
-  today,
-}: {
-  days: ReturnType<typeof activity>['grid'];
-  today: string;
-}) {
-  const [index, select] = useState(() =>
-    days.findIndex((d) => d.day === today),
-  );
-  const start = index - (index % 7);
-  const week = days.slice(start, start + 7);
-  const selected = days[index];
-  const hours = (ms: number) => Number((ms / 3600000).toFixed(2)) + 'h';
-  const peak = Math.max(1, ...week.map((d) => d.ms));
-  const labels = ['Focus', 'Pomodoros', 'Units'];
-  const date = (day: string, options: Intl.DateTimeFormatOptions) =>
-    new Date(day).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
-  return (
-    <Card surface="frost">
-      <div className={styles.form}>
-        <div className={styles.weekNav}>
-          <button
-            aria-label="Previous week"
-            disabled={!start}
-            onClick={() => select(index - 7)}
-          >
-            ‹
-          </button>
-          <strong>
-            {start === days.length - 7
-              ? 'This week'
-              : date(week[0].day, { day: 'numeric', month: 'short' })}{' '}
-            · {date(week[6].day, { month: 'long', year: 'numeric' })}
-          </strong>
-          <button
-            aria-label="Next week"
-            disabled={start + 7 >= days.length}
-            onClick={() =>
-              select(
-                Math.min(
-                  index + 7,
-                  days.findIndex((d) => d.day === today),
-                ),
-              )
-            }
-          >
-            ›
-          </button>
-        </div>
-        <div className={styles.weekTotals}>
-          {labels.map((label, i) => (
-            <div key={label}>
-              <strong>
-                {i === 0
-                  ? hours(week.reduce((n, d) => n + d.ms, 0))
-                  : week.reduce((n, d) => n + d.values[i], 0)}
-              </strong>
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
-        <div className={styles.weekDays}>
-          {week.map((d, i) => (
-            <button
-              key={d.day}
-              aria-label={d.day + ' · ' + hours(d.ms)}
-              aria-pressed={index === start + i}
-              disabled={d.day > today}
-              onClick={() => select(start + i)}
-            >
-              <span>
-                {date(d.day, { weekday: 'narrow' })}
-                <b>{Number(d.day.slice(-2))}</b>
-              </span>
-              <i style={{ height: Math.max(2, (54 * d.ms) / peak) }} />
-            </button>
-          ))}
-        </div>
-        <div aria-live="polite" className={styles.daySummary}>
-          <strong>
-            {date(selected.day, {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-            })}{' '}
-            · {hours(selected.ms)} focused
-          </strong>
-          <span>
-            {selected.values[1]} Pomodoros · {selected.values[2]} units
-            completed
-          </span>
-          {selected.rule?.rest ? (
-            <span>Rest day · streaks protected</span>
-          ) : (
-            selected.rule?.values.map((goal, i) =>
-              goal > 0 ? (
-                <span key={i}>
-                  Target: {goal} {metrics[i]}{' '}
-                  {selected.rule?.primary === i ? '· Primary' : ''}{' '}
-                  {selected.values[i] >= goal ? '· Reached' : ''}
-                </span>
-              ) : null,
-            )
-          )}
-          <a href={'#/insights/history?date=' + selected.day}>View day →</a>
-        </div>
-      </div>
-    </Card>
-  );
-}
 function Overview({ page }: { page: string }) {
   const { data, isError } = agendaApi.useAgendaQuery(undefined, {
     pollingInterval: 60000,
@@ -690,7 +464,7 @@ function Overview({ page }: { page: string }) {
       goals.data.data.map((g) => g.area).filter((a): a is string => !!a),
     ),
   ];
-  const filter = page !== 'planning' && areas.includes(area) ? area : '';
+  const filter = page === 'insights' && areas.includes(area) ? area : '';
   const scoped = goals.data.data.filter((g) => !filter || g.area === filter);
   const active = scoped.filter(canFocusGoal);
   const units = data.units.filter(
@@ -728,42 +502,8 @@ function Overview({ page }: { page: string }) {
       ? date!
       : today;
 
-  const scheduled = (u: Entry) =>
-    data.slots.some((s) => s.workingUnitId === u.id && s.day === today) ||
-    !!(u.scheduledAt && dayOf(u.scheduledAt) === today);
-  const slots = data.slots
-    .filter((s) => s.day === today)
-    .sort((a, b) => (a.clock ?? '99').localeCompare(b.clock ?? '99'));
-  const times = (u: Entry) => slots.filter((s) => s.workingUnitId === u.id);
-  const current = open
-    .filter((u) => scheduled(u) || u.status === 'IN_PROGRESS')
-    .sort((a, b) =>
-      (times(a)[0]?.clock ?? '99').localeCompare(times(b)[0]?.clock ?? '99'),
-    );
-  const row = (u: Entry) => (
-    <div key={u.id} className={styles.cardHeader}>
-      <div>
-        <strong>{u.title}</strong>
-        <Text tone="secondary">
-          {u.taskTitle} · {u.status.replace('_', ' ')}
-        </Text>
-        {times(u).map((s) => (
-          <div key={s.id}>
-            {s.clock ?? 'Anytime'} · {s.minutes} min
-            <ScheduleStatus slot={s} history={data.history} />
-            {!s.confirmed && (
-              <Button onClick={() => focus(u, s.id)}>Focus this slot</Button>
-            )}
-          </div>
-        ))}
-      </div>
-      <Button onClick={() => focus(u)}>
-        {times(u).length ? 'Focus outside schedule' : 'Focus'}
-      </Button>
-    </div>
-  );
   const controls = (
-    <div className={page === 'home' ? styles.homeControls : styles.filters}>
+    <div className={styles.filters}>
       <Field label="Area">
         <Select
           value={filter || '__all__'}
@@ -778,14 +518,12 @@ function Overview({ page }: { page: string }) {
           ]}
         />
       </Field>
-      {page === 'home' && (
-        <DailyTargets
-          key={filter + today}
-          rules={rules}
-          today={today}
-          area={filter}
-        />
-      )}
+      <DailyTargets
+        key={filter + today}
+        rules={rules}
+        today={today}
+        area={filter}
+      />
     </div>
   );
   const heatmap = (
@@ -904,41 +642,15 @@ function Overview({ page }: { page: string }) {
       </>
     );
   return (
-    <section className={styles.homeLead} aria-label="Today at a glance">
-      <div className={styles.homeColumn}>
-        <HomeHero open={open} slots={data.slots} filter={filter} now={now} />
-        <Card surface="frost">
-          <div className={styles.form}>
-            <div className={styles.agendaHeader}>
-              <Heading as="h2" size="md">
-                Today’s agenda
-              </Heading>
-              {controls}
-            </div>
-            {current.length ? (
-              current.map(row)
-            ) : (
-              <Text>
-                No scheduled work. <a href="#/planning/week">Plan this week</a>{' '}
-                or choose a unit below.
-              </Text>
-            )}
-            <details>
-              <summary>
-                Other available units ({open.length - current.length})
-              </summary>
-              {open.filter((u) => !current.includes(u)).map(row)}
-            </details>
-          </div>
-        </Card>
-        {goalProgress}
-      </div>
-      <aside className={styles.homeColumn}>
-        <WeekStats key={today} days={days} today={today} />
-        {heatmap}
-        <CurrentCycle />
-      </aside>
-    </section>
+    <Home
+      key={today + filter}
+      goals={active}
+      focus={focus}
+      units={units}
+      now={now}
+      data={data}
+      stats={{ grid: days, streak, best, targetRun, targetBest }}
+    />
   );
 }
 
@@ -950,7 +662,8 @@ export function Dashboard(profile: Profile) {
     return () => window.removeEventListener('hashchange', sync);
   }, []);
   const page = pageName();
-  const cycles = page === 'planning' && route !== '#/planning/week';
+  const cycles =
+    page === 'planning' && route.split('?')[0] !== '#/planning/week';
   return (
     <>
       <Navigation
@@ -960,7 +673,7 @@ export function Dashboard(profile: Profile) {
       />
       <FocusPanel />
       {page === 'goals' ? (
-        <Plan selected={route.split('/')[2]} />
+        <Plan selected={route.split('/')[2]} subGoal={route.split('/')[3]} />
       ) : (
         <div className={styles.form}>
           {cycles ? <Cycles /> : <Overview key={page} page={page} />}

@@ -1,3 +1,4 @@
+import { syncBranch, cancelFutureSlots } from './transitions';
 import { units, sessions } from '../db';
 import { sql } from 'drizzle-orm';
 import { tasks } from '../db';
@@ -172,6 +173,13 @@ export function planning(db: Database): Router {
       if (!Object.keys(changes).length) throw new HttpError(400, 'No changes');
       return db.transaction(async (tx) => {
         await guardSession(tx, owner, req.params, changes);
+        await syncBranch(
+          tx,
+          owner,
+          req.params,
+          changes.status,
+          req.query.decision,
+        );
         const where = owned(owner, req.params.id);
         const [current] = await tx
           .select()
@@ -273,19 +281,29 @@ export function planning(db: Database): Router {
   );
   router.post(
     plan,
-    route(
-      async (req, owner) =>
-        (
-          await db
+    route(async (req, owner) => {
+      const data = v.parse(milestone, req.body);
+      return db.transaction(async (tx) => {
+        await syncBranch(
+          tx,
+          owner,
+          req.params,
+          data.status ?? 'TODO',
+          req.query.decision,
+          true,
+        );
+        return (
+          await tx
             .insert(milestones)
             .values({
-              ...v.parse(milestone, req.body),
+              ...data,
               owner,
               goalId: v.parse(id, req.params.id),
             })
             .returning()
-        )[0],
-    ),
+        )[0];
+      });
+    }),
   );
   router.patch(
     item,
@@ -294,6 +312,13 @@ export function planning(db: Database): Router {
       if (!Object.keys(changes).length) throw new HttpError(400, 'No changes');
       return db.transaction(async (tx) => {
         await guardSession(tx, owner, req.params, changes);
+        await syncBranch(
+          tx,
+          owner,
+          req.params,
+          changes.status,
+          req.query.decision,
+        );
         return (
           await tx
             .update(milestones)
@@ -327,20 +352,30 @@ export function planning(db: Database): Router {
     );
   router.post(
     collection,
-    route(
-      async (req, owner) =>
-        (
-          await db
+    route(async (req, owner) => {
+      const data = v.parse(task, req.body);
+      return db.transaction(async (tx) => {
+        await syncBranch(
+          tx,
+          owner,
+          req.params,
+          data.status ?? 'TODO',
+          req.query.decision,
+          true,
+        );
+        return (
+          await tx
             .insert(tasks)
             .values({
-              ...v.parse(task, req.body),
+              ...data,
               owner,
               goalId: v.parse(id, req.params.id),
               milestoneId: v.parse(id, req.params.mid),
             })
             .returning()
-        )[0],
-    ),
+        )[0];
+      });
+    }),
   );
   router.patch(
     taskPath,
@@ -349,6 +384,13 @@ export function planning(db: Database): Router {
       if (!Object.keys(patch).length) throw new HttpError(400, 'No changes');
       return db.transaction(async (tx) => {
         await guardSession(tx, owner, req.params, patch);
+        await syncBranch(
+          tx,
+          owner,
+          req.params,
+          patch.status,
+          req.query.decision,
+        );
         return (
           await tx
             .update(tasks)
@@ -399,16 +441,26 @@ export function planning(db: Database): Router {
     path,
     route(async (req, owner) => {
       const data = v.parse(unit, req.body);
-      return (
-        await db
-          .insert(units)
-          .values({
-            ...parent(owner, req.params),
-            ...data,
-            completedAt: data.status === 'COMPLETED' ? new Date() : null,
-          })
-          .returning()
-      )[0];
+      return db.transaction(async (tx) => {
+        await syncBranch(
+          tx,
+          owner,
+          req.params,
+          data.status ?? 'TODO',
+          req.query.decision,
+          true,
+        );
+        return (
+          await tx
+            .insert(units)
+            .values({
+              ...parent(owner, req.params),
+              ...data,
+              completedAt: data.status === 'COMPLETED' ? new Date() : null,
+            })
+            .returning()
+        )[0];
+      });
     }),
   );
   router.patch(
@@ -424,16 +476,20 @@ export function planning(db: Database): Router {
             : null;
       return db.transaction(async (tx) => {
         await guardSession(tx, owner, req.params, patch);
+        await syncBranch(
+          tx,
+          owner,
+          req.params,
+          patch.status,
+          req.query.decision,
+        );
         const [saved] = await tx
           .update(units)
           .set({ ...patch, completedAt, updatedAt: new Date() })
           .where(whereUnit(owner, req.params))
           .returning();
         if (saved && ['COMPLETED', 'CANCELLED'].includes(saved.status)) {
-          await tx.execute(sql`UPDATE execution_os.schedule_slots SET cancelled=true
-            WHERE owner=${owner} AND working_unit_id=${saved.id}
-              AND NOT confirmed AND NOT EXISTS(SELECT 1 FROM execution_os.focus_sessions f WHERE f.schedule_id=schedule_slots.id AND f.status IN ('RUNNING','PAUSED','COMPLETED'))
-              AND (day + coalesce(clock::time, time '23:59:59')) >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')`);
+          await cancelFutureSlots(tx, owner, [saved.id]);
         }
         return saved;
       });

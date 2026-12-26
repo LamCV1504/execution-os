@@ -6,6 +6,13 @@ async function verifyDemo() {
   try {
     const quick = await browser.newPage({viewport:{width:390,height:844}});
     await quick.goto('http://localhost:8101/');
+    await quick.getByRole('button',{name:'Cycle',exact:true}).click();
+    await expect(quick.getByRole('heading',{name:'Current cycle'})).toBeVisible();
+    await quick.getByRole('button',{name:'Week',exact:true}).click();
+    await quick.locator('button[aria-pressed=true][aria-label*=" · "]').first().click();
+    await expect(quick.getByText('Today’s timeline')).toBeVisible();
+    expect(await quick.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+    await quick.getByText(/Other available units/).click();
     await quick.getByRole('button',{name:'Focus',exact:true}).first().click();
     await quick.getByRole('radio',{name:'Stopwatch'}).check();
     await quick.getByRole('button',{name:'Start focus'}).click();
@@ -14,6 +21,35 @@ async function verifyDemo() {
     expect(session.mode).toBe('stopwatch');
     expect(session.checklistItemId).toBeUndefined();
     await quick.close();
+
+    // An active window wins over missed and upcoming slots for the same unit.
+    const home = await browser.newPage();
+    await home.clock.setFixedTime(new Date('2026-12-25T07:15:00Z'));
+    await home.goto('http://localhost:8101/');
+    await home.getByText('Today’s timeline').waitFor();
+    await home.evaluate(async () => {
+      const {data} = await (await fetch('/api/agenda')).json();
+      const workingUnitId = data.units.find(u => u.eligible).id;
+      const slots = ['09:00', '14:00', '16:00'].map(clock => ({
+        id: crypto.randomUUID(), workingUnitId, day: '2026-12-25', clock, minutes: 45,
+      }));
+      localStorage.setItem('execution-os.demo.slots.v1', JSON.stringify(slots));
+    });
+    await home.reload();
+    await expect(home.getByRole('button',{name:/2026-12-25 · 0 min focused · 135 min planned · 0%/})).toBeVisible();
+    await expect(home.getByRole('button',{name:/2026-12-24 · 0 min focused · No plan/})).toBeVisible();
+    await expect(home.getByText('Due now',{exact:true})).toBeVisible();
+    await home.getByRole('button',{name:/2026-12-24 ·/}).click();
+    await expect(home.getByRole('heading',{name:'2026-12-24'})).toBeVisible();
+    await expect(home.getByText('Due now',{exact:true})).toBeVisible();
+    await home.getByRole('button',{name:'Back to today'}).click();
+    await home.getByRole('button',{name:'Reschedule'}).first().click();
+    await home.getByLabel('Time (optional)').fill('17:00');
+    await home.getByRole('button',{name:'Save',exact:true}).click();
+    await expect(home.getByText('Past due',{exact:true})).toBeVisible();
+    await home.getByRole('button',{name:'Start focus',exact:true}).click();
+    await expect(home.getByRole('dialog')).toBeVisible();
+    await home.close();
     const page = await browser.newPage();
     page.on('pageerror', error => console.error('Browser error:',error.message));
     page.setDefaultTimeout(8000);
@@ -158,23 +194,27 @@ async function verifyDemo() {
     await expect(page.getByText(/Current streak:/)).toBeVisible();
     await expect(page.getByText(/In progress · 1 sessions/)).toBeVisible();
     await click('Complete slot');
+    await page.locator('summary').filter({hasText:/✓ 1 completed/}).click();
     await expect(page.getByText(/Completed · 1 sessions/)).toBeVisible();
+    await expect(page.getByRole('button',{name:'Daily targets'})).toHaveCount(0);
+    await expect(page.getByRole('combobox',{name:'Area'})).toHaveCount(0);
+    await page.getByRole('link',{name:'View day →'}).click();
     await click('Daily targets');
     await expect(page.getByRole('dialog',{name:/Daily targets/})).toBeVisible();
     await page.locator('input[name="Focus minutes"]').fill('45');
     await click('Save daily targets');
     await expect(page.getByText('Daily targets saved')).toBeVisible();
     await click('Done');
-    await expect(page.getByText(/Target: 45/)).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('demo.targets'))[0].config.values[0])).toBe(45);
     await click('Daily targets');
     await page.getByRole('checkbox',{name:/Rest day · keep/}).check();
     await click('Save daily targets');
     await expect(page.getByText('Daily targets saved')).toBeVisible();
     await click('Done');
-    await expect(page.getByText('Rest day · streaks protected')).toBeVisible();
     await page.reload();
-    await expect(page.getByText('Rest day · streaks protected')).toBeVisible();
-    await page.locator('button[aria-pressed=true][title]').first().click();
+    await click('Daily targets');
+    await expect(page.getByRole('checkbox',{name:/Rest day · keep/})).toBeChecked();
+    await click('Done');
     await expect(page.getByText(/Sessions ending on/)).toBeVisible();
     await expect(page.getByText(/Original schedule · 1\/1/)).toBeVisible();
     await expect(page.getByText('Pause · Urgent work')).toBeVisible();
@@ -245,6 +285,7 @@ async function verifyDemo() {
     await click('Add goal');
     const modal=page.getByRole('dialog');
     await modal.locator('input[name=title]').fill('IELTS');
+    await click('More options');
     const measure = modal.getByRole('combobox',{name:'Measure progress'});
     await expect(measure).toContainText('Not set');
     const controls=modal.locator('[data-fg=input], [data-fg=date], [data-fg=select], [data-form-actions] button');
@@ -259,7 +300,28 @@ async function verifyDemo() {
     for (const [key,value] of Object.entries({baseline:'5',target:'8',current:'6.5'}))
       await modal.locator('input[name='+key+']').fill(value);
     await click('Save');
-    await expect(page.getByText(/Goal progress: 50%/)).toBeVisible();
+    await expect(page.getByText('50%',{exact:true})).toBeVisible();
+    await page.getByRole('link',{name:'Outcomes',exact:true}).click();
+    await expect(page.getByText('6.5',{exact:true})).toBeVisible();
+    await click('Update outcome');
+    await modal.locator('input[name=current]').fill('7');
+    await click('Save');
+    await expect(page.getByText('67%',{exact:true})).toBeVisible();
+    await page.getByRole('link',{name:'Goal insights'}).click();
+    await expect(page.getByText('Focus by sub-goal')).toBeVisible();
+    await page.getByRole('link',{name:'Overview',exact:true}).click();
+    await click('Back to goals');
+    const goals = page.getByRole('region',{name:'Goals',exact:true});
+    await expect(goals.locator('summary')).toHaveCount(0);
+    await click('List');
+    await click('View options');
+    await expect(page.getByText('Visible fields',{exact:true})).toBeVisible();
+    await expect(page.getByRole('combobox',{name:'Group by'})).toHaveCount(0);
+    await click('Done');
+    await page.reload();
+    await expect(page.getByRole('button',{name:'List',exact:true})).toHaveAttribute('aria-pressed','true');
+    await click('Grid');
+    await page.getByRole('heading',{name:'IELTS'}).click();
     await expect(page.getByRole('heading',{name:/^(Focus session|Recent sessions)$/})).toHaveCount(0);
     await expect(page).toHaveURL(/#\/goals\/[^/]+$/);
     for (const [action,title] of [['Add sub-goal','Reading'],['Add task','Practice'],['Add unit','Passage 1']]) {
@@ -275,6 +337,11 @@ async function verifyDemo() {
     await page.setViewportSize(desktop);
     await page.reload();
     await expect(page.getByText('Passage 1',{exact:true})).toBeVisible();
+    await click('Collapse all');
+    await expect(page.getByText('Passage 1',{exact:true})).not.toBeVisible();
+    await page.getByLabel('Search work').fill('Passage');
+    await expect(page.getByText('Passage 1',{exact:true})).toBeVisible();
+    await page.getByLabel('Search work').clear();
     const changeStatus=async status=>{
       await click('Edit goal');
       await modal.getByRole('combobox',{name:'Status'}).click();
@@ -284,6 +351,15 @@ async function verifyDemo() {
     await changeStatus('on hold');
     await click('Save');
     await expect(focusButton).toBeDisabled();
+    await click('Back to goals');
+    await click('Filter goals');
+    await page.getByPlaceholder('Search by title').fill('not present');
+    await click('Done');
+    await expect(goals.getByRole('heading',{name:'Project Phoenix'})).toHaveCount(0);
+    await expect(goals.getByText('No matching goals.')).toBeVisible();
+    await click('Clear filters');
+    await goals.getByRole('heading',{name:'IELTS'}).click();
+    await page.getByRole('link',{name:'Sub-goals',exact:true}).click();
     await changeStatus('scheduled');
     await click('Save');
     await expect(modal.getByLabel('Start date')).toBeFocused();
@@ -299,6 +375,16 @@ async function verifyDemo() {
     await click('Edit goal');
     await modal.getByRole('checkbox',{name:'Archived'}).uncheck();
     await click('Save');
+    await expect(focusButton).toBeEnabled();
+    await changeStatus('completed');
+    await click('Save');
+    await click('Back');
+    await click('Save');
+    await click('Keep work');
+    await expect(focusButton).toBeDisabled();
+    await click('Complete');
+    await click('Reopen');
+    await click('Reopen goal');
     await expect(focusButton).toBeEnabled();
     // Seed full sessions in this isolated demo profile to test both break lengths.
     for (const count of [1,4]) {
